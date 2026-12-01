@@ -1,194 +1,177 @@
 import { useState } from "react";
-import { uploadResume } from "../services/api";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { useDispatch } from "react-redux";
-import { uploadResumeFile } from "../redux/slices/resumeSlice";
-
-import {
-  setSkillGap,
-  setRoadmap,
-  setAIInsight,
-  setCurrentPhase,
-  setReadinessScore,
-} from "../redux/slices/dashboardSlice";
-
-import { setProfileData } from "../redux/slices/profileSlice";
+import { uploadResume } from "../services/api";
 
 const ResumeUpload = () => {
-  const [file, setFile] = useState(null);
-  const [text, setText] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [extractedSkills, setExtractedSkills] = useState([]);
-
   const navigate = useNavigate();
-  const dispatch = useDispatch();
+  const [file, setFile] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState(null);
 
-  const handleFileChange = (e) => {
-    setFile(e.target.files[0]);
+  const handleFileChange = (event) => {
+    const selected = event.target.files?.[0] || null;
+    setResult(null);
+
+    if (!selected) {
+      setFile(null);
+      return;
+    }
+
+    const validType = [
+      "application/pdf",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    ].includes(selected.type);
+
+    if (!validType) {
+      setFile(null);
+      event.target.value = "";
+      toast.error("Please select a PDF or DOCX resume.");
+      return;
+    }
+
+    setFile(selected);
   };
 
-  const handleUpload = async () => {
+  const handleUpload = async (event) => {
+    event.preventDefault();
+
     if (!file) {
-      toast.error("Please select a file");
+      toast.error("Please choose your resume first.");
       return;
     }
 
     const formData = new FormData();
     formData.append("resume", file);
 
+    setLoading(true);
+    setResult(null);
+
     try {
-      setLoading(true);
+      const response = await uploadResume(formData);
+      setResult(response);
 
-       const result = await dispatch(uploadResumeFile(formData));
-       const data = result?.payload;
-
-    if (!data) {
-      toast.error("Upload failed - no response");
-      return;
-    }
-
-      setText(data.text || "");
-      setExtractedSkills(data.extractedSkills || []);
-
-      // ✅ Redux Update
-      dispatch(setSkillGap(data.gap || []));
-      dispatch(setRoadmap(data.roadmap || []));
-      dispatch(setAIInsight(data.aiInsight || ""));
-      dispatch(setCurrentPhase(data.currentPhase || "Resume Analysis"));
-      dispatch(setReadinessScore(data.readinessScore || 0));
-
-      // ✅ Profile sync
-      if (data.user) {
-        dispatch(setProfileData(data.user));
-      }
-
-      // ✅ LocalStorage fallback
-      localStorage.setItem("gap", JSON.stringify(data.gap || []));
-      localStorage.setItem("roadmap", JSON.stringify(data.roadmap || []));
-
-      toast.success("Resume Uploaded & Analyzed");
-      navigate("/profile");
-    } catch (err) {
-      console.error(err);
-      toast.error("Upload failed");
+      toast.success("Resume uploaded and processed successfully.");
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || "Resume upload failed. Please try again."
+      );
     } finally {
       setLoading(false);
     }
   };
 
+  const extractedSkills = result?.extractedSkills || [];
+
   return (
-    <div className="min-h-screen bg-gradient-to-tr from-[#f0f2f5] via-[#f5f0ff] to-[#f3e3d5]  flex items-center justify-center p-6 relative overflow-hidden">
-<ToastContainer
-  position="top-right"
-  autoClose={2500}
-  hideProgressBar={false}
-  newestOnTop
-  closeOnClick
-  pauseOnHover
-  theme="light"
-/>
-      {/* Background Glow */}
-      <div className="absolute inset-0 z-0 opacity-60 pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[400px] h-[400px] bg-[#d9d4ff] rounded-full blur-[100px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[400px] h-[400px] bg-[#ffecde] rounded-full blur-[100px]" />
-      </div>
+    <div className="min-h-screen bg-gradient-to-tr from-[#f0f2f5] via-[#f5f0ff] to-[#f3e3d5] px-4 py-10">
+      <ToastContainer
+        position="top-right"
+        autoClose={2500}
+        newestOnTop
+        closeOnClick
+        pauseOnHover
+        theme="light"
+      />
 
-      <motion.div
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative z-10 w-full max-w-2xl bg-white/50 backdrop-blur-xl border border-white/60 rounded-[2.5rem] shadow-xl p-8 space-y-6"
-      >
-
-        {/* Header */}
-        <div className="flex justify-between items-center">
-          <h2 className="text-3xl font-extrabold text-[#3b3a4a]">
-            Upload Resume
-          </h2>
-
-          <button
-            onClick={() => navigate("/profile")}
-            className="px-5 py-2 bg-white border border-[#d0d2ff] rounded-xl font-bold text-[#9689ff] hover:bg-[#f8f7ff]"
-          >
-            Profile
-          </button>
-        </div>
-
-        <p className="text-slate-500 text-sm">
-          Upload your resume and let AI analyze your skills & generate roadmap.
-        </p>
-
-        {/* Upload Box */}
-        <div className="border-2 border-dashed border-[#d0d2ff] rounded-2xl p-6 text-center bg-white/40">
-          <input
-            type="file"
-            onChange={handleFileChange}
-            className="w-full text-sm text-slate-500"
-          />
-
-          {file && (
-            <p className="mt-3 text-sm text-[#3b3a4a] font-medium">
-              Selected: {file.name}
-            </p>
-          )}
-        </div>
-
-        {/* Upload Button */}
-        <button
-          onClick={handleUpload}
-          disabled={loading}
-          className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#818cf8] to-[#a78bfa] text-white font-bold shadow-lg hover:brightness-105 transition-all disabled:opacity-50"
+      <div className="max-w-3xl mx-auto">
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="bg-white/60 backdrop-blur-xl border border-white/70 rounded-[2rem] shadow-xl p-6 sm:p-10"
         >
-          {loading ? "Analyzing Resume..." : "Upload & Analyze"}
-        </button>
-
-        {/* Extracted Text */}
-        {text && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="p-4 rounded-2xl bg-white/60 border border-white shadow-sm max-h-60 overflow-y-auto"
-          >
-            <h3 className="font-bold text-[#3b3a4a] mb-2">
-              Extracted Content
-            </h3>
-
-            <p className="text-xs text-slate-600 whitespace-pre-line">
-              {text}
-            </p>
-          </motion.div>
-        )}
-
-        {/* Skills */}
-        {extractedSkills.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="p-5 rounded-2xl bg-emerald-50 border border-emerald-100"
-          >
-            <h3 className="font-bold text-emerald-700 mb-3">
-              Detected Skills
-            </h3>
-
-            <div className="flex flex-wrap gap-2">
-              {extractedSkills.map((skill, i) => (
-                <span
-                  key={i}
-                  className="px-3 py-1 rounded-xl text-xs font-bold bg-white border shadow-sm"
-                >
-                  {skill}
-                </span>
-              ))}
+          <div className="text-center mb-8">
+            <div className="w-20 h-20 mx-auto mb-5 rounded-3xl bg-gradient-to-br from-[#9689ff] to-[#ffbe94] flex items-center justify-center text-4xl shadow-lg">
+              📄
             </div>
 
-            <p className="mt-3 text-xs text-slate-500">
-              These skills are automatically added to your profile.
+            <h1 className="text-3xl sm:text-4xl font-black text-slate-700">
+              Upload Your Resume
+            </h1>
+
+            <p className="text-slate-500 mt-3">
+              Upload your PDF or DOCX resume so we can extract your skills,
+              education, and projects.
             </p>
-          </motion.div>
-        )}
-      </motion.div>
+          </div>
+
+          <form onSubmit={handleUpload} className="space-y-6">
+            <label className="block border-2 border-dashed border-indigo-200 rounded-3xl p-8 text-center bg-white/50 hover:border-indigo-400 transition cursor-pointer">
+              <input
+                type="file"
+                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+
+              <span className="text-4xl block mb-3">⬆️</span>
+              <span className="font-bold text-slate-700 block">
+                {file ? file.name : "Choose your resume"}
+              </span>
+              <span className="text-sm text-slate-400 block mt-2">
+                PDF or DOCX format
+              </span>
+            </label>
+
+            <button
+              type="submit"
+              disabled={!file || loading}
+              className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#9689ff] to-[#ffbe94] text-white font-bold shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {loading ? "Uploading and processing..." : "Upload Resume"}
+            </button>
+          </form>
+
+          {result && (
+            <div className="mt-8 rounded-2xl bg-white/70 border border-indigo-100 p-5">
+              <h2 className="text-lg font-bold text-slate-700">
+                Resume processed successfully
+              </h2>
+
+              <p className="text-sm text-slate-500 mt-2">
+                Your extracted resume information has been saved. You can
+                review your updated roadmap on the dashboard.
+              </p>
+
+              {extractedSkills.length > 0 && (
+                <div className="mt-4">
+                  <p className="text-sm font-semibold text-slate-600 mb-2">
+                    Extracted skills
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {extractedSkills.map((skill, index) => (
+                      <span
+                        key={`${skill}-${index}`}
+                        className="px-3 py-1 rounded-full bg-indigo-50 text-indigo-600 text-sm"
+                      >
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => navigate("/dashboard")}
+                className="mt-6 px-6 py-3 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition"
+              >
+                Go to Dashboard
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => navigate("/dashboard")}
+            className="w-full mt-4 py-3 text-indigo-600 font-semibold hover:underline"
+          >
+            Back to Dashboard
+          </button>
+        </motion.div>
+      </div>
     </div>
   );
 };

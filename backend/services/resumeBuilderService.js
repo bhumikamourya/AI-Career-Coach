@@ -45,8 +45,7 @@ exports.saveResumeData = async (userId, data) => {
       source: "manual"
     }));
 
-  // RESET AI EVALUATION (IMPORTANT)
-  user.evaluatedSkills = [];
+  // Keep role-scoped assessment history. Updating resume/profile data must not erase test evidence.
 
   // EDUCATION
   if (education?.trim()) {

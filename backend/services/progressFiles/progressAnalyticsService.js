@@ -1,13 +1,21 @@
 const calculateProgressPercent = (user) => {
-  const progress = user.progress || [];
+  const activeTopics = Array.isArray(user?.roadmap) ? user.roadmap : [];
+  if (activeTopics.length === 0) return 0;
 
-  const total = progress.length * 2;
+  const progressMap = new Map(
+    (user.progress || []).flatMap((item) => [
+      ...(item.topicId ? [[item.topicId, item]] : []),
+      [String(item.topic || "").trim().toLowerCase(), item]
+    ])
+  );
 
-  const completed = progress.reduce((acc, p) => {
-    return acc + (p.theoryDone ? 1 : 0) + (p.practiceDone ? 1 : 0);
-  }, 0);
+  const completedTopics = activeTopics.filter((topic) => {
+    const saved = (topic.topicId && progressMap.get(topic.topicId)) ||
+      progressMap.get(String(topic.topic || "").trim().toLowerCase());
+    return Boolean(saved?.theoryDone && saved?.practiceDone);
+  }).length;
 
-  return total === 0 ? 0 : (completed / total) * 100;
+  return Math.round((completedTopics / activeTopics.length) * 100);
 };
 
 module.exports = { calculateProgressPercent };

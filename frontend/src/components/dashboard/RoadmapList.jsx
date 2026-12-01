@@ -23,11 +23,13 @@ const RoadmapList = ({ roadmap, progress, markComplete }) => {
       {/* LIST */}
       {/* <div className="space-y-4 relative z-10"> */}
         {/* {roadmap.map((item, i) => {
-          const p = progress.find((x) => x.topic === item.topic);
+          const p = progress.find((x) =>
+          (item.topicId && x.topicId === item.topicId) || x.topic === item.topic
+        );
 
           return (
             <RoadmapItem
-              key={i}
+              key={item.topicId || item.topic || i}
               item={item}
               progress={p}
               markComplete={markComplete}
@@ -42,11 +44,13 @@ const RoadmapList = ({ roadmap, progress, markComplete }) => {
   {roadmap?.length > 0 ? (
     <>
       {roadmap.map((item, i) => {
-        const p = progress.find((x) => x.topic === item.topic);
+        const p = progress.find((x) =>
+          (item.topicId && x.topicId === item.topicId) || x.topic === item.topic
+        );
 
         return (
           <RoadmapItem
-            key={i}
+            key={item.topicId || item.topic || i}
             item={item}
             progress={p}
             markComplete={markComplete}

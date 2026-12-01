@@ -4,17 +4,32 @@ const { runEngine } = require("../services/engineService");
 const InterviewSession = require("../models/InterviewSession");
 const { generateQuestions, evaluateAnswers } = require("../services/interviewAI");
 
-// START INTERVIEW
 exports.startInterview = async (req, res) => {
   try {
-    const userRole = req.body.role;
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ error: "User not found" });
+    if (!user.targetRole) return res.status(400).json({ error: "Set your target role first" });
+
+    const requestedRole = req.body.role || user.targetRole;
+    if (requestedRole.trim().toLowerCase() !== user.targetRole.trim().toLowerCase()) {
+      return res.status(400).json({ error: "Interview role must match your active target role" });
+    }
+
+    const engine = await runEngine(user);
+    if (!engine.canUnlockInterview) {
+      return res.status(403).json({
+        error: "Interview is locked. Complete the readiness requirements first.",
+        readinessScore: engine.readinessScore,
+        readinessDetails: engine.readinessDetails,
+        progressPercent: engine.progressPercent
+      });
+    }
 
     const existingSession = await InterviewSession.findOne({
       userId: req.user.id,
-      role: userRole,
+      role: user.targetRole,
       status: "active"
     });
-
     if (existingSession) {
       return res.json({
         sessionId: existingSession._id,
@@ -23,40 +38,26 @@ exports.startInterview = async (req, res) => {
       });
     }
 
+    const roleData = await Role.findOne({
+      name: { $regex: new RegExp(`^${user.targetRole.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") }
+    });
+    if (!roleData) return res.status(404).json({ error: "Role not found" });
+
     const lastSession = await InterviewSession.findOne({
-      userId: req.user.id
+      userId: req.user.id,
+      role: user.targetRole
     }).sort({ createdAt: -1 });
 
-    let nextSessionNumber = 1;
+    const questions = await generateQuestions(
+      user.targetRole,
+      roleData.skills.map((skill) => skill.name),
+      user.readinessScore || 0
+    );
 
-    if (lastSession?.sessionNumber) {
-      nextSessionNumber = lastSession.sessionNumber + 1;
-    }
-
-    const roleData = await Role.findOne({
-      name: { $regex: new RegExp(`^${userRole}$`, "i") }
-    });
-
-    if (!roleData) {
-      return res.status(404).json({ error: "Role not found" });
-    }
-
-    const skills = roleData.skills.map((s) => s.name);
-
-const user = await User.findById(
-  req.user.id
-);
-
-const questions =
-  await generateQuestions(
-    userRole,
-    skills,
-    user.readinessScore
-  );
     const session = await InterviewSession.create({
       userId: req.user.id,
-      role: userRole,
-      sessionNumber: nextSessionNumber,
+      role: user.targetRole,
+      sessionNumber: (lastSession?.sessionNumber || 0) + 1,
       questions,
       status: "active"
     });
@@ -64,170 +65,120 @@ const questions =
     res.json({
       sessionId: session._id,
       sessionNumber: session.sessionNumber,
-      questions
+      questions: session.questions
     });
-
   } catch (err) {
+    console.error("START INTERVIEW ERROR:", err);
     res.status(500).json({ error: err.message });
   }
 };
 
-// SUBMIT ANSWERS
 exports.submitInterviewAnswers = async (req, res) => {
   try {
     const { sessionId, answers } = req.body;
-
-    const session = await InterviewSession.findById(sessionId);
-
-    if (!session) {
-      return res.status(404).json({ error: "Session not found" });
+    if (!sessionId || !Array.isArray(answers)) {
+      return res.status(400).json({ error: "Session ID and answers are required" });
     }
 
- session.answers = answers;
-session.status = "processing";
+    const session = await InterviewSession.findOne({
+      _id: sessionId,
+      userId: req.user.id
+    });
+    if (!session) return res.status(404).json({ error: "Session not found" });
+    if (session.status === "completed") {
+      return res.status(409).json({ error: "This interview has already been submitted" });
+    }
 
-await session.save();
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ error: "User not found" });
+    if (session.role.trim().toLowerCase() !== String(user.targetRole || "").trim().toLowerCase()) {
+      return res.status(409).json({ error: "Your target role changed. This interview cannot update the active role score." });
+    }
 
-    const qaList = session.questions.map((q, i) => ({
-      question: q,
-      answer: answers[i] || ""
+    session.answers = answers.map((answer) => String(answer || ""));
+    session.status = "processing";
+    await session.save();
+
+    const qaList = session.questions.map((question, index) => ({
+      question,
+      answer: session.answers[index] || ""
     }));
+    const evaluation = await evaluateAnswers(qaList);
+    const interviewScore = Math.max(0, Math.min(100, Number(evaluation.interviewScore) || 0));
 
-   const result = await evaluateAnswers(qaList);
+    session.feedback = evaluation.feedback || [];
+    session.interviewScore = interviewScore;
+    session.status = "completed";
+    await session.save();
 
-// FETCH USER
-const user = await User.findById(req.user.id);
+    // The completed session is already saved, so the engine includes this attempt in the role average.
+    const engineResult = await runEngine(user);
+    session.readinessScore = engineResult.readinessScore;
+    session.readinessStatus =
+      engineResult.readinessScore >= 70 && engineResult.readinessDetails?.status === "COMPLETE"
+        ? "READY"
+        : "NOT_READY";
+    await session.save();
 
-if (!user) {
-  return res.status(404).json({
-    error: "User not found"
-  });
-}
-
-// SAVE INTERVIEW SCORE
-user.interviewScore =
-  result.interviewScore || 0;
-
-await user.save();
-
-// RUN ENGINE AGAIN
-const engineResult =
-  await runEngine(user);
-
-// READY STATUS
-const readinessStatus =
-  engineResult.readinessScore >= 70
-    ? "READY"
-    : "NOT_READY";
-
-// SAVE SESSION DATA
-session.feedback =
-  result.feedback || [];
-
-session.interviewScore =
-  result.interviewScore || 0;
-
-session.readinessScore =
-  engineResult.readinessScore || 0;
-
-session.readinessStatus =
-  readinessStatus;
-
-session.status = "completed";
-
-await session.save();
-
-// RESPONSE
-res.json({
-  message:
-    "Interview evaluated successfully",
-
-  sessionId,
-
-  interviewScore:
-    result.interviewScore,
-
-  readinessScore:
-    engineResult.readinessScore,
-
-  readinessStatus
-});
-
+    res.json({
+      message: "Interview evaluated successfully",
+      sessionId,
+      interviewScore,
+      readinessScore: engineResult.readinessScore,
+      readinessDetails: engineResult.readinessDetails,
+      readinessStatus: session.readinessStatus
+    });
   } catch (err) {
+    console.error("SUBMIT INTERVIEW ERROR:", err);
     res.status(500).json({ error: err.message });
   }
 };
 
-// RESULT
 exports.getInterviewResult = async (req, res) => {
   try {
-    const session = await InterviewSession.findById(req.params.sessionId);
+    const session = await InterviewSession.findOne({
+      _id: req.params.sessionId,
+      userId: req.user.id
+    });
+    if (!session) return res.status(404).json({ error: "Not found" });
 
-    if (!session) {
-      return res.status(404).json({ error: "Not found" });
-    }
+    const statusText = session.status === "completed"
+      ? "Completed"
+      : session.status === "processing"
+        ? "Evaluating"
+        : "Pending";
 
-  const statusText =
-  session.status === "completed"
-    ? "Completed"
-    : session.status === "processing"
-    ? "Evaluating"
-    : "Pending";
-
-   res.json({
-  sessionId: session._id,
-
-  sessionNumber:
-    session.sessionNumber,
-
-  role: session.role,
-
-  status: session.status,
-
-  statusText,
-
-  feedback: session.feedback,
-
-  totalQuestions:
-    session.questions.length,
-
-  attempted:
-    (session.answers || [])
-      .filter(a => a?.trim()).length,
-
-  interviewScore:
-    session.interviewScore,
-
-  readinessScore:
-    session.readinessScore,
-
-  readinessStatus:
-    session.readinessStatus
-});
-
+    res.json({
+      sessionId: session._id,
+      sessionNumber: session.sessionNumber,
+      role: session.role,
+      status: session.status,
+      statusText,
+      feedback: session.feedback,
+      totalQuestions: session.questions.length,
+      attempted: (session.answers || []).filter((answer) => answer?.trim()).length,
+      interviewScore: session.interviewScore,
+      readinessScore: session.readinessScore,
+      readinessStatus: session.readinessStatus
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 };
 
-// HISTORY
 exports.getInterviewHistory = async (req, res) => {
   try {
-    const sessions = await InterviewSession.find({
-      userId: req.user.id
-    }).sort({ createdAt: -1 });
-
-    res.json(
-      sessions.map((s) => ({
-        sessionId: s._id,
-        sessionNumber: s.sessionNumber,
-        role: s.role,
-        status: s.status,
-        totalQuestions: s.questions.length,
-        attempted: (s.answers || []).filter(a => a?.trim()).length,
-        feedback: s.feedback
-      }))
-    );
+    const sessions = await InterviewSession.find({ userId: req.user.id }).sort({ createdAt: -1 });
+    res.json(sessions.map((session) => ({
+      sessionId: session._id,
+      sessionNumber: session.sessionNumber,
+      role: session.role,
+      status: session.status,
+      totalQuestions: session.questions.length,
+      attempted: (session.answers || []).filter((answer) => answer?.trim()).length,
+      interviewScore: session.interviewScore,
+      feedback: session.feedback
+    })));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

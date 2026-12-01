@@ -1,46 +1,154 @@
-exports.calculateReadiness = (user, gap, testScore = 0) => {
+const Result = require("../models/Result");
+const InterviewSession = require("../models/InterviewSession");
 
-  // 1. Skill Strength Score
-  const totalSkills = gap?.requiredSkills?.length || 1;
+const WEIGHTS = {
+  skillStrength: 0.35,
+  roadmapProgress: 0.25,
+  testPerformance: 0.25,
+  consistency: 0.10,
+  interviewPerformance: 0.05
+};
 
-  const strong = gap?.matchedSkills?.length || 0;
-  const weak = gap?.weakSkills?.length || 0;
+const levelValue = {
+  Beginner: 1,
+  Intermediate: 2,
+  Advanced: 3
+};
 
-  const skillStrengthScore =
-    ((strong * 1 + weak * 0.5) / totalSkills) * 100;
+const calculateSkillStrength = (user, gap) => {
+  const role = String(user.targetRole || "").trim().toLowerCase();
+  const assessed = new Map(
+    (user.evaluatedSkills || [])
+      .filter((skill) => (!skill.role || skill.role.trim().toLowerCase() === role) &&
+        skill.name)
+      .map((skill) => [skill.name.trim().toLowerCase(), skill])
+  );
 
-  // 2. Progress Score
-  const total = (user.progress?.length || 0) * 2;
+  const required = Array.isArray(gap?.requiredSkills) ? gap.requiredSkills : [];
+  if (!required.length || assessed.size === 0) return null;
 
-  const completed = (user.progress || []).reduce((acc, p) => {
-    return acc +
-      (p.theoryDone ? 1 : 0) +
-      (p.practiceDone ? 1 : 0);
-  }, 0);
+  const values = required.map((skillName) => {
+    const skill = assessed.get(String(skillName).trim().toLowerCase());
+    if (!skill) return 0;
 
-  const progressScore = total === 0 ? 0 : (completed / total) * 100;
+    if (Number.isFinite(skill.accuracy)) return Math.max(0, Math.min(100, skill.accuracy * 100));
 
-  // 3. Test Score
-  const testPerformance = testScore || 0;
+    const level = levelValue[skill.level] || 1;
+    return (level / 3) * 100;
+  });
 
-  // 4. Consistency Score
-  const attempts = user.attempts || [];
+  if (!values.length) return null;
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+};
 
-  const consistencyScore =
-    attempts.length >= 3
-      ? attempts.slice(-3).reduce((a, b) => a + (b.percentage || 0), 0) / 3
-      : 50;
+const calculateRoadmapProgress = (user) => {
+  const roadmap = Array.isArray(user.roadmap) ? user.roadmap : [];
+  if (!roadmap.length) return null;
 
-  // 5. Interview Score
-  const interviewScore = user.interviewScore || 0;
+  const progressMap = new Map(
+    (user.progress || []).flatMap((item) => [
+      ...(item.topicId ? [[item.topicId, item]] : []),
+      [String(item.topic || "").trim().toLowerCase(), item]
+    ])
+  );
 
-  // FINAL
-  const readiness =
-    (skillStrengthScore * 0.35) +
-    (progressScore * 0.25) +
-    (testPerformance * 0.25) +
-    (consistencyScore * 0.1) +
-    (interviewScore * 0.05);
+  const completed = roadmap.filter((topic) => {
+    const item = (topic.topicId && progressMap.get(topic.topicId)) ||
+      progressMap.get(String(topic.topic || "").trim().toLowerCase());
+    return Boolean(item?.theoryDone && item?.practiceDone);
+  }).length;
 
-  return Math.round(readiness);
+  return (completed / roadmap.length) * 100;
+};
+
+const calculateConsistency = (user) => {
+  const role = String(user.targetRole || "").trim().toLowerCase();
+  const now = Date.now();
+  const thirtyDaysAgo = now - 30 * 24 * 60 * 60 * 1000;
+
+  const activeDays = new Set(
+    (user.learningActivity || [])
+      .filter((item) =>
+        item.role?.trim().toLowerCase() === role &&
+        item.occurredAt &&
+        new Date(item.occurredAt).getTime() >= thirtyDaysAgo &&
+        new Date(item.occurredAt).getTime() <= now
+      )
+      .map((item) => new Date(item.occurredAt).toISOString().slice(0, 10))
+  );
+
+  if (!activeDays.size) return null;
+
+  // A sustainable target of 12 learning days in a rolling 30-day window.
+  return Math.min(100, (activeDays.size / 12) * 100);
+};
+
+const averageValidScores = (documents, scoreField) => {
+  const scores = documents
+    .map((item) => item[scoreField])
+    .filter((value) => value !== null && value !== undefined && value !== "")
+    .map(Number)
+    .filter((score) => Number.isFinite(score) && score >= 0 && score <= 100);
+
+  if (!scores.length) return null;
+  return scores.reduce((sum, score) => sum + score, 0) / scores.length;
+};
+
+exports.calculateReadiness = async (user, gap) => {
+  const role = String(user.targetRole || "").trim();
+  const roleRegex = new RegExp(`^${role.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i");
+
+  const [testResults, interviews] = await Promise.all([
+    Result.find({
+      userId: user._id,
+      targetRole: roleRegex,
+      total: { $gt: 0 }
+    }).select("percentage"),
+    InterviewSession.find({
+      userId: user._id,
+      role: roleRegex,
+      status: "completed"
+    }).select("interviewScore")
+  ]);
+
+  const components = {
+    skillStrength: calculateSkillStrength(user, gap),
+    roadmapProgress: calculateRoadmapProgress(user),
+    testPerformance: averageValidScores(testResults, "percentage"),
+    consistency: calculateConsistency(user),
+    interviewPerformance: averageValidScores(interviews, "interviewScore")
+  };
+
+  const available = Object.entries(components).filter(([, score]) =>
+    Number.isFinite(score)
+  );
+
+  const availableWeight = available.reduce(
+    (sum, [key]) => sum + WEIGHTS[key],
+    0
+  );
+
+  const score = availableWeight === 0
+    ? null
+    : Math.round(
+        available.reduce((sum, [key, value]) => sum + value * WEIGHTS[key], 0) /
+        availableWeight
+      );
+
+  const missingComponents = Object.entries(components)
+    .filter(([, value]) => !Number.isFinite(value))
+    .map(([key]) => key);
+
+  // Interview performance is optional before the first interview; requiring it would create a deadlock.
+  const coreComponents = ["skillStrength", "roadmapProgress", "testPerformance", "consistency"];
+  const hasCoreEvidence = coreComponents.every((key) => Number.isFinite(components[key]));
+
+  return {
+    score,
+    status: hasCoreEvidence ? "COMPLETE" : "PROVISIONAL",
+    components,
+    weights: WEIGHTS,
+    missingComponents,
+    availableWeight: Number(availableWeight.toFixed(2))
+  };
 };

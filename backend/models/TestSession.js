@@ -1,40 +1,17 @@
 const mongoose = require("mongoose");
 
-const testSessionSchema = new mongoose.Schema(
-  {
-    userId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      required: true
-    },
+const testSessionSchema = new mongoose.Schema({
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+  targetRole: { type: String, trim: true },
+  questions: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  answers: [{
+    questionId: { type: String, required: true },
+    selected: { type: String, required: true }
+  }],
+  currentIndex: { type: Number, min: 0, default: 0 },
+  isCompleted: { type: Boolean, default: false }
+}, { timestamps: true });
 
-    // Store full question objects (snapshot of test)
-    questions: {
-      type: Array,
-      default: []
-    },
-
-    // Store user answers during test
-    answers: [
-      {
-        questionId: String,
-        selected: String
-      }
-    ],
-
-    // Track current question index (for resume after refresh)
-    currentIndex: {
-      type: Number,
-      default: 0
-    },
-
-    // Marks test completed or not
-    isCompleted: {
-      type: Boolean,
-      default: false
-    }
-  },
-  { timestamps: true }
-);
+testSessionSchema.index({ userId: 1, isCompleted: 1, createdAt: -1 });
 
 module.exports = mongoose.model("TestSession", testSessionSchema);

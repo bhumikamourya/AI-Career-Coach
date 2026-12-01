@@ -52,7 +52,7 @@ const Interview = () => {
 
       const dash = await getDashboardData();
 
-      if (dash.readinessScore < 70) {
+      if (!dash.canUnlockInterview) {
 
         setBlocked(true);
 

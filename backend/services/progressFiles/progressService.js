@@ -2,37 +2,56 @@ const User = require("../../models/User");
 
 const updateUserProgress = async (userId, topic, type) => {
   const user = await User.findById(userId);
-
   if (!user) throw new Error("User not found");
+  if (!user.targetRole) throw new Error("Set a target role before updating roadmap progress");
 
-  user.progress = user.progress || [];
+  const normalizedTopic = String(topic || "").trim().toLowerCase();
+  const activeRoadmapTopic = (user.roadmap || []).find(
+    (item) => String(item.topic || "").trim().toLowerCase() === normalizedTopic
+  );
 
-  let item = user.progress.find(p => p.topic === topic);
+  if (!activeRoadmapTopic) {
+    const error = new Error("This topic is not part of your active roadmap");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  let item = (user.progress || []).find(
+    (entry) =>
+      (activeRoadmapTopic.topicId && entry.topicId === activeRoadmapTopic.topicId) ||
+      String(entry.topic || "").trim().toLowerCase() === normalizedTopic
+  );
 
   if (!item) {
     item = {
-      topic,
+      topicId: activeRoadmapTopic.topicId,
+      topic: activeRoadmapTopic.topic,
       theoryDone: false,
       practiceDone: false
     };
     user.progress.push(item);
   }
 
-  let updated = false;
+  const field = type === "theory" ? "theoryDone" : "practiceDone";
+  if (item[field]) return { user, updated: false };
 
-  if (type === "theory" && !item.theoryDone) {
-    item.theoryDone = true;
-    updated = true;
-  }
+  item[field] = true;
 
-  if (type === "practice" && !item.practiceDone) {
-    item.practiceDone = true;
-    updated = true;
+  user.learningActivity = user.learningActivity || [];
+  user.learningActivity.push({
+    role: user.targetRole,
+    topic: activeRoadmapTopic.topic,
+    activityType: type,
+    occurredAt: new Date()
+  });
+
+  // Retain a bounded activity history; consistency uses the latest 30 days.
+  if (user.learningActivity.length > 500) {
+    user.learningActivity = user.learningActivity.slice(-500);
   }
 
   await user.save();
-
-  return { user, updated };
+  return { user, updated: true };
 };
 
 module.exports = { updateUserProgress };

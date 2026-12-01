@@ -73,8 +73,13 @@ exports.processResumeUpload = async (userId, file) => {
     skillMap.set(s.name.toLowerCase(), s);
   });
 
-  resumeSkills.forEach(s => {
-    skillMap.set(s.name.toLowerCase(), s); // overwrite
+  resumeSkills.forEach((skill) => {
+    const key = skill.name.toLowerCase();
+    const existing = skillMap.get(key);
+    // Resume extraction should not downgrade a manually entered skill level.
+    if (!existing || existing.source === "resume") {
+      skillMap.set(key, skill);
+    }
   });
 
   user.skills = Array.from(skillMap.values());

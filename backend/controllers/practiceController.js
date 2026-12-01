@@ -1,344 +1,268 @@
 const Question = require("../models/Question");
 const Result = require("../models/Result");
 const User = require("../models/User");
-const { getSkillGap } = require("../services/skills/skillGapService");
-const { generateRoadmap } = require("../services/roadmap/roadmapService");
-const { calculateReadiness } = require("../services/readinessService");
 const { getRecommendations } = require("../services/recommendationService");
-
 const { runEngine } = require("../services/engineService");
 const Role = require("../models/Role");
 const TestSession = require("../models/TestSession");
 
-//  GET QUESTIONS
+const formatPublicSession = (session) => ({
+  _id: session._id,
+  questions: (session.questions || []).map((question) => ({
+    _id: question._id,
+    question: question.question,
+    options: question.options || [],
+    type: question.type,
+    difficulty: question.difficulty,
+    topic: question.topic
+  })),
+  answers: (session.answers || []).map((answer) => ({
+    questionId: answer.questionId,
+    selected: answer.selected
+  })),
+  currentIndex: session.currentIndex,
+  isCompleted: session.isCompleted,
+  createdAt: session.createdAt
+});
+
 exports.getQuestions = async (req, res) => {
   try {
-
     const userId = req.user.id;
-
-    // STEP 1: Check if active session already exists
-    let existingSession = await TestSession.findOne({
-      userId,
-      isCompleted: false
-    });
-
-    if (existingSession) {
-      // Return same questions (NO RANDOM AGAIN)
-      return res.json(existingSession);
-    }
-    //STEP 2 Fetch user + role
     const user = await User.findById(userId);
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
+    if (!user) return res.status(404).json({ message: "User not found" });
+    if (!user.targetRole) return res.status(400).json({ message: "Set target role first" });
+
+    let activeSession = await TestSession.findOne({
+      userId,
+      isCompleted: false,
+      $or: [{ targetRole: user.targetRole }, { targetRole: { $exists: false } }]
+    }).sort({ createdAt: -1 });
+
+    if (activeSession) {
+      if (!activeSession.targetRole) {
+        activeSession.targetRole = user.targetRole;
+        await activeSession.save();
+      }
+      return res.json(formatPublicSession(activeSession));
     }
-    if (!user.targetRole) {
-      return res.status(400).json({ message: "Set target role first" });
-    }
 
-    const role = await Role.findOne({ name: user.targetRole });
-
-    if (!role) {
-      return res.status(400).json({ message: "Role not configured" });
-    }
-
-    await runEngine(user);
-
-    // STEP 3: PHASE CHECK (ONLY SOURCE OF TRUTH)
-    if (user.currentPhase !== "TEST" && user.currentPhase !== "INTERVIEW_READY") {
+    const engine = await runEngine(user);
+    if (!["TEST", "INTERVIEW_READY"].includes(engine.currentPhase)) {
       return res.status(403).json({
         message: "You are not eligible for test yet",
-        phase: user.currentPhase
+        phase: engine.currentPhase
       });
     }
 
+    const role = await Role.findOne({ name: new RegExp(`^${user.targetRole.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") });
+    if (!role) return res.status(400).json({ message: "Role not configured" });
 
-    //STEP 4: Generate questions 
     let questions = [];
-
-    // DYNAMIC QUESTION GENERATION
-    for (let skill of role.skills) {
-      const count = Math.ceil(skill.weight * 1.5);
-      // PRIMARY FILTER → topic + role
+    for (const skill of role.skills || []) {
+      const count = Math.max(1, Math.ceil((skill.weight || 1) * 1.5));
       let skillQuestions = await Question.aggregate([
-        {
-          $match: {
-            topic: skill.name,
-            roles: user.targetRole
-          }
-        },
-        { $sample: { size: count } } // 2 per skill
+        { $match: { topic: skill.name, roles: user.targetRole } },
+        { $sample: { size: count } }
       ]);
 
-      //  FALLBACK (ONLY topic)
-      if (skillQuestions.length === 0) {
+      if (!skillQuestions.length) {
         skillQuestions = await Question.aggregate([
-          {
-            $match: {
-              topic: skill.name
-            }
-          },
+          { $match: { topic: skill.name } },
           { $sample: { size: count } }
         ]);
       }
       questions.push(...skillQuestions);
     }
 
-    // LIMIT + SHUFFLE
-    questions = questions
-      .sort(() => Math.random() - 0.5)
-      .slice(0, 25);
+    questions = questions.sort(() => Math.random() - 0.5).slice(0, 25);
+    if (!questions.length) {
+      return res.status(404).json({ message: "No practice questions are configured for this role yet" });
+    }
 
-    // STEP 5: CREATE SESSION (MOST IMPORTANT)
     const newSession = await TestSession.create({
       userId,
+      targetRole: user.targetRole,
       questions,
       answers: [],
       currentIndex: 0
     });
 
-    res.json(newSession);
-
+    res.json(formatPublicSession(newSession));
   } catch (err) {
     console.error("GET QUESTIONS ERROR:", err);
     res.status(500).json({ message: err.message });
   }
 };
 
-
 exports.saveAnswer = async (req, res) => {
   try {
     const userId = req.user.id;
     const { questionId, selected } = req.body;
 
-    // find active session
+    if (!questionId || typeof selected !== "string" || !selected.trim()) {
+      return res.status(400).json({ message: "Question ID and selected answer are required" });
+    }
+
     const session = await TestSession.findOne({
       userId,
       isCompleted: false
     }).sort({ createdAt: -1 });
 
-    if (!session) {
-      return res.status(404).json({ message: "No active session found" });
+    if (!session) return res.status(404).json({ message: "No active session found" });
+
+    const sessionQuestion = (session.questions || []).find(
+      (question) => String(question._id) === String(questionId)
+    );
+    if (!sessionQuestion) {
+      return res.status(400).json({ message: "Question does not belong to this test session" });
     }
 
-    // IMPORTANT FIX: correct comparison
+    if (Array.isArray(sessionQuestion.options) && sessionQuestion.options.length &&
+        !sessionQuestion.options.includes(selected)) {
+      return res.status(400).json({ message: "Selected option is invalid" });
+    }
+
     const existing = session.answers.find(
-      (a) => a.questionId.toString() === questionId.toString()
+      (answer) => String(answer.questionId) === String(questionId)
     );
 
-    if (existing) {
-      existing.selected = selected;
-    } else {
-      session.answers.push({
-        questionId: questionId.toString(),
-        selected
-      });
-    }
+    if (existing) existing.selected = selected.trim();
+    else session.answers.push({ questionId: String(questionId), selected: selected.trim() });
 
     await session.save();
-
-    return res.json({
-      message: "Answer saved successfully",
-      answersCount: session.answers.length
-    });
-
+    res.json({ message: "Answer saved successfully", answersCount: session.answers.length });
   } catch (err) {
     console.error("SAVE ANSWER ERROR:", err);
     res.status(500).json({ message: err.message });
   }
 };
 
-// SUBMIT ANSWERS
 exports.submitAnswers = async (req, res) => {
   try {
     const userId = req.user.id;
-
     const session = await TestSession.findOne({
       userId,
       isCompleted: false
     }).sort({ createdAt: -1 });
 
-    if (!session) {
-      return res.status(400).json({ message: "No active test session" });
-    }
-
-    const answers = session.answers || [];
-
-    if (answers.length === 0) {
-      return res.status(400).json({
-        message: "No answers submitted"
-      });
+    if (!session) return res.status(400).json({ message: "No active test session" });
+    if (!session.answers?.length) {
+      return res.status(400).json({ message: "No answers submitted" });
     }
 
     const user = await User.findById(userId);
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
-    }
-    const role = await Role.findOne({ name: user.targetRole });
-    if (!role) {
-      return res.status(400).json({ message: "Invalid role" });
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    const targetRole = session.targetRole || user.targetRole;
+    if (!targetRole || targetRole.toLowerCase() !== String(user.targetRole || "").toLowerCase()) {
+      return res.status(409).json({ message: "Your target role changed. Please start a new test." });
     }
 
-    const questionIds = answers.map(a => a.questionId);
+    const role = await Role.findOne({ name: new RegExp(`^${targetRole.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i") });
+    if (!role) return res.status(400).json({ message: "Invalid role" });
 
-    // fetch all questions at once
+    const sessionQuestionIds = new Set((session.questions || []).map((question) => String(question._id)));
+    const validAnswers = session.answers.filter((answer) => sessionQuestionIds.has(String(answer.questionId)));
+    const questionIds = validAnswers.map((answer) => answer.questionId);
     const questions = await Question.find({ _id: { $in: questionIds } });
-
-    // create map
-    const questionMap = {};
-    questions.forEach(q => {
-      questionMap[q._id.toString()] = q;
-    });
+    const questionMap = new Map(questions.map((question) => [String(question._id), question]));
 
     let correct = 0;
     let wrong = 0;
     let totalWeight = 0;
     let scoreWeight = 0;
-
     const detailed = [];
     const topicStats = {};
 
-    for (const ans of answers) {
-      const q = questionMap[ans.questionId];
+    for (const answer of validAnswers) {
+      const question = questionMap.get(String(answer.questionId));
+      if (!question) continue;
 
-      if (!q) continue;
-      const isCorrect =
-        q.answer.trim().toLowerCase() ===
-        ans.selected.trim().toLowerCase();
-
-      const skill = role.skills.find(
-        s => s.name.toLowerCase() === q.topic.toLowerCase()
+      const isCorrect = String(question.answer).trim().toLowerCase() ===
+        String(answer.selected).trim().toLowerCase();
+      const roleSkill = (role.skills || []).find(
+        (skill) => skill.name.toLowerCase() === String(question.topic).toLowerCase()
       );
-
-      const weight = skill?.weight || 1;
+      const weight = Number(roleSkill?.weight) > 0 ? Number(roleSkill.weight) : 1;
 
       totalWeight += weight;
-
       if (isCorrect) {
-        correct++;
+        correct += 1;
         scoreWeight += weight;
       } else {
-        wrong++;
+        wrong += 1;
       }
 
-      // topic tracking (keep your existing logic)
-      if (!topicStats[q.topic]) {
-        topicStats[q.topic] = { correct: 0, total: 0 };
-      }
-
-      topicStats[q.topic].total++;
-      if (isCorrect) topicStats[q.topic].correct++;
+      if (!topicStats[question.topic]) topicStats[question.topic] = { correct: 0, total: 0 };
+      topicStats[question.topic].total += 1;
+      if (isCorrect) topicStats[question.topic].correct += 1;
 
       detailed.push({
-        question: q.question,
-        selected: ans.selected,
-        correct: q.answer,
+        question: question.question,
+        selected: answer.selected,
+        correct: question.answer,
         isCorrect,
-        topic: q.topic
+        topic: question.topic
       });
     }
 
-    Object.entries(topicStats).forEach(([topic, data]) => {
-      const accuracy = data.correct / data.total;
+    if (!detailed.length || totalWeight <= 0) {
+      return res.status(400).json({ message: "No valid answers could be evaluated" });
+    }
 
-      let level = "Beginner";
-      if (accuracy >= 0.7) level = "Advanced";
-      else if (accuracy >= 0.4) level = "Intermediate";
+    const percentage = Math.round((scoreWeight / totalWeight) * 100);
 
+    user.evaluatedSkills = user.evaluatedSkills || [];
+    Object.entries(topicStats).forEach(([topic, stats]) => {
+      const accuracy = stats.total ? stats.correct / stats.total : 0;
+      const level = accuracy >= 0.7 ? "Advanced" : accuracy >= 0.4 ? "Intermediate" : "Beginner";
       const existing = user.evaluatedSkills.find(
-        (s) => s.name.toLowerCase() === topic.toLowerCase()
+        (skill) => skill.name.toLowerCase() === topic.toLowerCase() &&
+          skill.role?.toLowerCase() === targetRole.toLowerCase()
       );
 
       if (existing) {
-        // update existing skill
         existing.level = level;
-        existing.accuracy = accuracy; // optional upgrade
+        existing.accuracy = accuracy;
+        existing.assessedAt = new Date();
       } else {
-        // add new evaluated skill
         user.evaluatedSkills.push({
           name: topic,
           level,
-          accuracy
+          accuracy,
+          role: targetRole,
+          assessedAt: new Date()
         });
       }
     });
 
-    const percentage =
-      totalWeight === 0
-        ? 0
-        : Math.round((scoreWeight / totalWeight) * 100);
-    console.log("Percentage:", percentage);
-
-
-    // SAVE ATTEMPT
-    if (!user.attempts) user.attempts = [];
-
-    user.attempts.push({
-      percentage,
-      date: new Date()
-    });
-
-    // keep only last 5 attempts
-    if (user.attempts.length > 5) {
-      user.attempts = user.attempts.slice(-5);
-    }
-
-
-    // STEP: TEMP GAP (for weak detection BEFORE engine)
-    const tempGap = await getSkillGap(
-      user.skills,
-      user.targetRole
-    );
-
-    const weakSet = new Set(
-      tempGap.weakSkills.map(s => s.toLowerCase())
-    );
-
-    // UPDATE PROGRESS BEFORE ENGINE
-    user.progress = user.progress.map(p => {
-      const isWeak = weakSet.has(p.topic.toLowerCase());
-
-      return {
-        ...p._doc,
-        theoryDone: p.theoryDone,
-        practiceDone: isWeak ? false : p.practiceDone
-      };
-    });
-
-    const engineResult = await runEngine(user, percentage);
-
-    // use engine output only
-    const updatedGap = engineResult.gap;
-    const updatedRoadmap = engineResult.roadmap;
-    const readinessScore = engineResult.readinessScore;
-
-
-    const recommendations = getRecommendations(engineResult.gap);
-    // Save result
-    await Result.create({
+    const resultDocument = await Result.create({
       userId,
+      targetRole,
       score: scoreWeight,
       total: totalWeight,
       percentage,
       correct,
       wrong,
       answers: detailed,
-
       topicStats,
-  weakSkillsSnapshot: engineResult.gap.weakSkills,
-  readinessScore: engineResult.readinessScore
+      weakSkillsSnapshot: [],
+      readinessScore: null
     });
 
+    session.isCompleted = true;
+    await session.save();
 
-    // Mark session completed
-    await TestSession.findByIdAndUpdate(session._id, {
-      isCompleted: true
-    });
+    const engineResult = await runEngine(user);
+    resultDocument.readinessScore = engineResult.readinessScore;
+    resultDocument.weakSkillsSnapshot = engineResult.gap?.weakSkills || [];
+    await resultDocument.save();
 
+    const recommendations = getRecommendations(engineResult.gap);
 
-    // FINAL RESPONSE
     res.json({
       score: correct,
-      total: answers.length,
+      total: detailed.length,
       correct,
       wrong,
       percentage,
@@ -346,31 +270,26 @@ exports.submitAnswers = async (req, res) => {
       answers: detailed,
       evaluatedSkills: user.evaluatedSkills,
       updatedGap: engineResult.gap,
-      updatedRoadmap: engineResult.roadmap?.roadmap || engineResult.roadmap || [],
+      updatedRoadmap: engineResult.roadmap || [],
       readinessScore: engineResult.readinessScore,
-      currentPhase: user.currentPhase,
+      readinessDetails: engineResult.readinessDetails,
+      progressPercent: engineResult.progressPercent,
+      currentPhase: engineResult.currentPhase,
+      canUnlockInterview: engineResult.canUnlockInterview,
       recommendations,
       attempts: user.attempts || [],
-
+      resultId: resultDocument._id
     });
-
   } catch (err) {
     console.error("SUBMIT ERROR:", err);
     res.status(500).json({ message: err.message });
   }
 };
 
-
-
 exports.getUserTestResults = async (req, res) => {
   try {
-    const userId = req.user.id;
-
-    const results = await Result.find({ userId })
-      .sort({ createdAt: -1 });
-
+    const results = await Result.find({ userId: req.user.id }).sort({ createdAt: -1 });
     res.json(results);
-
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

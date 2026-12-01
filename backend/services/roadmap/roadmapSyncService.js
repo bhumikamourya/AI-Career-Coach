@@ -1,45 +1,49 @@
 const syncRoadmapWithProgress = (user, roadmap) => {
-    
-  const progressMap = new Map(
-    (user.progress || []).map(p => [p.topic, p])
+  const previous = new Map(
+    (user.progress || []).flatMap((item) => {
+      const saved = {
+        topicId: item.topicId,
+        topic: item.topic,
+        theoryDone: Boolean(item.theoryDone),
+        practiceDone: Boolean(item.practiceDone)
+      };
+      return [
+        ...(item.topicId ? [[item.topicId, saved]] : []),
+        [String(item.topic || "").trim().toLowerCase(), saved]
+      ];
+    })
   );
 
-  const newTopics = roadmap.map(t => t.topic);
+  const activeProgress = [];
+  const updatedRoadmap = (roadmap || []).map((item) => {
+    const key = item.topicId || String(item.topic || "").trim().toLowerCase();
+    const saved = previous.get(key) ||
+      previous.get(String(item.topic || "").trim().toLowerCase());
+    const theoryDone = Boolean(saved?.theoryDone);
+    const practiceDone = Boolean(saved?.practiceDone);
 
-  newTopics.forEach(topic => {
-    if (!progressMap.has(topic)) {
-      user.progress.push({
-        topic,
-        theoryDone: false,
-        practiceDone: false
-      });
-    }
-  });
+    activeProgress.push({
+      topicId: item.topicId,
+      topic: item.topic,
+      theoryDone,
+      practiceDone
+    });
 
-  const updatedRoadmap = roadmap.map(item => {
-    const p = progressMap.get(item.topic);
-
-    const theoryDone = p?.theoryDone || false;
-    const practiceDone = p?.practiceDone || false;
-
-    let status = "NOT_STARTED";
-
-    if (theoryDone && practiceDone) {
-      status = "COMPLETED";
-    } else if (theoryDone || practiceDone) {
-      status = "IN_PROGRESS";
-    }
+    const status = theoryDone && practiceDone
+      ? "COMPLETED"
+      : theoryDone || practiceDone
+        ? "IN_PROGRESS"
+        : "NOT_STARTED";
 
     return {
       ...item,
       status,
-      progress: {
-        theoryDone,
-        practiceDone
-      }
+      progress: { theoryDone, practiceDone }
     };
   });
 
+  // Keep only topics in the current active roadmap. Role-specific snapshots are stored separately.
+  user.progress = activeProgress;
   return updatedRoadmap;
 };
 

@@ -1,14 +1,17 @@
 const canUnlockInterview = ({
   readinessScore,
+  readinessStatus,
   gap,
-  testScore,
+  testPerformance,
   progressPercent
 }) => {
-
   return (
+    readinessStatus === "COMPLETE" &&
+    Number.isFinite(readinessScore) &&
     readinessScore >= 70 &&
     (gap?.weakSkills?.length || 0) <= 2 &&
-    testScore >= 60 &&
+    Number.isFinite(testPerformance) &&
+    testPerformance >= 60 &&
     progressPercent >= 70
   );
 };

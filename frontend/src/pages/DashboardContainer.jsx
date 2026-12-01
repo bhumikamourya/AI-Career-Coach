@@ -183,11 +183,11 @@ const Dashboard = () => {
               </GlassCard>
 
               <GlassCard>
-                <ProgressBar percent={percent} />
+                <ProgressBar percent={percent} progress={data.progress} roadmap={data.roadmap} />
               </GlassCard>
 
               <GlassCard>
-                <ReadinessCard score={data.readinessScore} />
+                <ReadinessCard score={data.readinessScore} details={data.readinessDetails} canUnlockInterview={data.canUnlockInterview} />
               </GlassCard>
 
               <GlassCard>
