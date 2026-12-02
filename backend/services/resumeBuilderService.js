@@ -35,7 +35,7 @@ exports.saveResumeData = async (userId, data) => {
     { new: true, upsert: true }
   );
 
-  // SKILL OVERRIDE (FINAL FIX)
+  // SKILL OVERRIDE 
   user.skills = (skills || [])
     .map(s => s.toLowerCase().trim())
     .filter(Boolean)
@@ -45,7 +45,6 @@ exports.saveResumeData = async (userId, data) => {
       source: "manual"
     }));
 
-  // Keep role-scoped assessment history. Updating resume/profile data must not erase test evidence.
 
   // EDUCATION
   if (education?.trim()) {

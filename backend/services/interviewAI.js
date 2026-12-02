@@ -13,7 +13,7 @@ const fallbackQuestions = [
   "How would you secure a Node.js API?"
 ];
 
-// CLEAN JSON ARRAY PARSER
+// clean json array parser
 
 function extractJSONArray(text) {
 
@@ -42,7 +42,7 @@ function extractJSONArray(text) {
 
   } catch (err) {
 
-    console.log("❌ ARRAY PARSE FAILED");
+    console.log(" ARRAY PARSE FAILED");
 
     console.log(err.message);
 
@@ -50,7 +50,7 @@ function extractJSONArray(text) {
   }
 }
 
-// CLEAN JSON OBJECT PARSER
+// clean json object parser
 
 function extractJSONObject(text) {
 
@@ -69,7 +69,7 @@ function extractJSONObject(text) {
 
     if (first === -1 || last === -1) {
 
-      console.log("❌ JSON OBJECT NOT FOUND");
+      console.log(" JSON OBJECT NOT FOUND");
 
       return null;
     }
@@ -92,7 +92,7 @@ function extractJSONObject(text) {
 
   } catch (err) {
 
-    console.log("❌ OBJECT PARSE FAILED");
+    console.log(" OBJECT PARSE FAILED");
 
     console.log(err);
 
@@ -101,7 +101,6 @@ function extractJSONObject(text) {
 }
 
 // QUESTION PROMPT
-
 function buildInterviewPrompt(
   role,
   skills,

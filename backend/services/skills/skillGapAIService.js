@@ -48,7 +48,6 @@ OUTPUT EXACTLY:
 
     const response = await askAI(prompt);
 
-    // //  DEBUG LOG
     // console.log(" RAW AI RESPONSE ");
     // console.log(response);
 
@@ -56,7 +55,6 @@ OUTPUT EXACTLY:
 
     if (!parsed) throw new Error("Invalid AI response");
 
-    //  OUTPUT
     return {
       summary: trim(parsed.summary),
       problem: trim(parsed.problem),
@@ -67,7 +65,7 @@ OUTPUT EXACTLY:
   } catch (err) {
     console.error("AI SkillGap Error:", err.message);
 
-    // SMART FALLBACK (UI SAFE)
+    // FALLBACK 
     return {
       summary: `You're not ready for ${role} yet.`,
       problem: gap.missingSkills?.[0]

@@ -111,7 +111,6 @@ exports.submitInterviewAnswers = async (req, res) => {
     session.status = "completed";
     await session.save();
 
-    // The completed session is already saved, so the engine includes this attempt in the role average.
     const engineResult = await runEngine(user);
     session.readinessScore = engineResult.readinessScore;
     session.readinessStatus =

@@ -1,3 +1,4 @@
+
 const { getSkillGap } = require("./skills/skillGapService");
 const { generateRoadmap } = require("./roadmap/roadmapService");
 const { calculateReadiness } = require("./readinessService");
@@ -13,12 +14,15 @@ exports.runEngine = async (user) => {
 
   if (!user.targetRole) {
     user.readinessScore = null;
+
     user.readinessDetails = {
       status: "PROVISIONAL",
       components: {},
       missingComponents: ["targetRole"]
     };
+
     user.currentPhase = "PROFILE_SETUP";
+
     await user.save();
 
     return {
@@ -32,17 +36,30 @@ exports.runEngine = async (user) => {
     };
   }
 
-  const combinedSkills = buildCombinedSkills(user, user.targetRole);
-  const gap = await getSkillGap(combinedSkills, user.targetRole);
+  const combinedSkills = buildCombinedSkills(
+    user,
+    user.targetRole
+  );
+
+  const gap = await getSkillGap(
+    combinedSkills,
+    user.targetRole
+  );
 
   let aiInsight = user.aiInsight;
+
   const shouldRegenerateAI =
     !aiInsight ||
-    JSON.stringify(user.skillGap?.weakSkills) !== JSON.stringify(gap.weakSkills) ||
-    JSON.stringify(user.skillGap?.missingSkills) !== JSON.stringify(gap.missingSkills);
+    JSON.stringify(user.skillGap?.weakSkills) !==
+      JSON.stringify(gap.weakSkills) ||
+    JSON.stringify(user.skillGap?.missingSkills) !==
+      JSON.stringify(gap.missingSkills);
 
   if (shouldRegenerateAI) {
-    aiInsight = await generateSkillGapInsight(gap, user.targetRole);
+    aiInsight = await generateSkillGapInsight(
+      gap,
+      user.targetRole
+    );
   }
 
   const roadmapData = await generateRoadmap(
@@ -52,29 +69,34 @@ exports.runEngine = async (user) => {
   );
 
   user.skillGap = gap;
-  user.roadmap = syncRoadmapWithProgress(user, roadmapData.roadmap || []);
+
+  user.roadmap = syncRoadmapWithProgress(
+    user,
+    roadmapData.roadmap || []
+  );
 
   const progressPercent = calculateProgressPercent(user);
-  const readinessDetails = await calculateReadiness(user, gap);
+
+  const readinessDetails = await calculateReadiness(
+    user,
+    gap
+  );
+
   const readinessScore = readinessDetails.score;
 
   user.readinessScore = readinessScore;
   user.readinessDetails = readinessDetails;
   user.aiInsight = aiInsight;
 
+  // Only COMPLETE status and a score of 70+ unlock the interview.
   const interviewUnlocked = canUnlockInterview({
     readinessScore,
-    readinessStatus: readinessDetails.status,
-    gap,
-    testPerformance: readinessDetails.components.testPerformance,
-    progressPercent
+    readinessStatus: readinessDetails.status
   });
 
   user.currentPhase = determinePhase(
     user,
     progressPercent,
-    readinessScore,
-    readinessDetails.status,
     interviewUnlocked
   );
 

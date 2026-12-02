@@ -50,7 +50,7 @@ exports.extractProjects = (text) => {
 
         if (!inProjectSection) continue;
 
-        // 🔥 Detect NEW PROJECT (IMPORTANT LOGIC)
+        //  Detect NEW PROJECT 
         if (
             line.includes(" - ") ||
             line.includes("Application") ||

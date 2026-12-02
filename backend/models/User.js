@@ -73,7 +73,6 @@ const userSchema = new mongoose.Schema({
     default: "PROFILE_SETUP"
   },
 
-  // Legacy field retained for backwards compatibility. New test averages use Result documents.
   attempts: [{ percentage: Number, date: Date }],
   interviewScore: { type: Number, default: 0 }
 }, { timestamps: true });

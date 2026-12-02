@@ -23,7 +23,7 @@ exports.updateProgress = async (req, res) => {
       type
     );
 
-    // Recalculate roadmap progress, readiness, phase and interview eligibility.
+    // Recalculate roadmap progress, readiness, phase and interview eligibility
     const engine = await runEngine(user);
 
     return res.status(200).json({
@@ -36,7 +36,6 @@ exports.updateProgress = async (req, res) => {
         currentPhase: user.currentPhase
       },
       ...engine,
-      // Explicit fields make the API response contract clear for the frontend.
       progress: user.progress || [],
       progressPercent: engine.progressPercent ?? 0,
       roadmap: engine.roadmap || user.roadmap || [],

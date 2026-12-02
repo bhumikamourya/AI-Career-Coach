@@ -1,6 +1,6 @@
+
 import { useEffect, useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-
 import { useDispatch, useSelector } from "react-redux";
 
 import { ToastContainer, toast } from "react-toastify";
@@ -27,12 +27,9 @@ import ProjectsCard from "../components/Profile/right/ProjectsCard";
 import EducationCard from "../components/Profile/right/EducationCard";
 import ResumeCard from "../components/Profile/right/ResumeCard";
 
-import GlassCard from "../components/dashboard/ui/GlassCard";
-
 import Loader from "../components/common/Loader";
 
 const ProfilePage = () => {
-
   const dispatch = useDispatch();
   const navigate = useNavigate();
 
@@ -41,8 +38,7 @@ const ProfilePage = () => {
   );
 
   const [form, setForm] = useState({
-    targetRole: "",
-    skills: ""
+    targetRole: ""
   });
 
   const [skillInput, setSkillInput] = useState("");
@@ -62,7 +58,6 @@ const ProfilePage = () => {
   }, [user]);
 
   const profileCompletion = useMemo(() => {
-
     if (!user) return 0;
 
     let score = 0;
@@ -73,22 +68,17 @@ const ProfilePage = () => {
     if (user.education?.length > 0) score += 25;
 
     return score;
-
   }, [user]);
 
   const handleChange = (e) => {
-
     setForm({
       ...form,
       [e.target.name]: e.target.value
     });
-
   };
 
   const handleUpdate = async () => {
-
     try {
-
       const payload = {
         targetRole: form.targetRole,
         skills: user.skills || []
@@ -97,20 +87,17 @@ const ProfilePage = () => {
       await dispatch(updateUserProfile(payload)).unwrap();
 
       toast.success("Profile updated");
-
     } catch (err) {
       toast.error(err.message || "Failed to update profile");
     }
   };
 
   const handleAddSkill = async () => {
-
     if (!skillInput.trim()) return;
 
-    const exists = user.skills.some(
+    const exists = (user.skills || []).some(
       (s) =>
-        s.name.toLowerCase() ===
-        skillInput.toLowerCase()
+        s.name.toLowerCase() === skillInput.trim().toLowerCase()
     );
 
     if (exists) {
@@ -119,27 +106,22 @@ const ProfilePage = () => {
     }
 
     try {
+      await dispatch(
+        addSkillToProfile({
+          name: skillInput.trim(),
+          level: skillLevel
+        })
+      ).unwrap();
 
-  await dispatch(
-    addSkillToProfile({
-      name: skillInput,
-      level: skillLevel
-    })
-  ).unwrap();
+      setSkillInput("");
 
-  setSkillInput("");
-
-  toast.success("Skill added successfully");
-
-} catch (err) {
-
-  toast.error(err.message || "Failed to add skill");
-
-}
+      toast.success("Skill added successfully");
+    } catch (err) {
+      toast.error(err.message || "Failed to add skill");
+    }
   };
 
   const handleDeleteSkill = async (name) => {
-
     try {
       await dispatch(deleteSkillFromProfile(name)).unwrap();
     } catch (err) {
@@ -147,29 +129,28 @@ const ProfilePage = () => {
     }
   };
 
-  if (loading || !user) {
-    return <Loader />;
-  }
-
   const logout = () => {
     localStorage.removeItem("token");
     navigate("/login");
   };
 
-  return (
+  if (loading || !user) {
+    return <Loader />;
+  }
 
+  return (
     <ProfileLayout>
       <ToastContainer
-  position="top-right"
-  autoClose={2500}
-  hideProgressBar={false}
-  newestOnTop
-  closeOnClick
-  pauseOnHover
-  draggable
-  theme="light"
-  toastClassName="!rounded-2xl !bg-white/80 !backdrop-blur-xl !text-slate-700 !shadow-xl"
-/>
+        position="top-right"
+        autoClose={2500}
+        hideProgressBar={false}
+        newestOnTop
+        closeOnClick
+        pauseOnHover
+        draggable
+        theme="light"
+        toastClassName="!rounded-2xl !bg-white/80 !backdrop-blur-xl !text-slate-700 !shadow-xl"
+      />
 
       <ProfileTopBar logout={logout} />
 
@@ -178,71 +159,68 @@ const ProfilePage = () => {
         user={user}
       />
 
-      {/* MAIN GRID */}
       <div className="space-y-6 mt-6">
 
-        {/* ROW 1 */}
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch">
+        {/* ROW 1: PROFILE AND PREFERENCES */}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
 
-          <GlassCard className="h-full min-h-[340px]">
-            <ProfileCard user={user} />
-          </GlassCard>
+          <ProfileCard user={user} />
 
-          <GlassCard className="h-full min-h-[340px]">
-            <PreferencesCard
-              form={form}
-              handleChange={handleChange}
-              handleUpdate={handleUpdate}
-              skillInput={skillInput}
-              setSkillInput={setSkillInput}
-              skillLevel={skillLevel}
-              setSkillLevel={setSkillLevel}
-              handleAddSkill={handleAddSkill}
-              roles={roles}
-            />
-          </GlassCard>
+          <PreferencesCard
+            form={form}
+            handleChange={handleChange}
+            handleUpdate={handleUpdate}
+            skillInput={skillInput}
+            setSkillInput={setSkillInput}
+            skillLevel={skillLevel}
+            setSkillLevel={setSkillLevel}
+            handleAddSkill={handleAddSkill}
+            roles={roles || []}
+          />
 
         </div>
 
-        {/* ROW 2 */}
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-stretch">
+        {/* ROW 2: SKILLS, EDUCATION AND AI INSIGHTS */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
 
-          <GlassCard className="h-full min-h-[320px]">
+          {/* LEFT COLUMN: SKILLS + EDUCATION */}
+          <div className="flex flex-col gap-6 min-w-0">
+
             <SkillsCard
               user={user}
               onDelete={handleDeleteSkill}
             />
-          </GlassCard>
 
-          <GlassCard className="h-full min-h-[320px]">
+            <EducationCard
+              education={user.education}
+            />
+
+          </div>
+
+          {/* RIGHT COLUMN: AI INSIGHTS */}
+          <div className="min-w-0">
+
             <AIInsightsCard
               evaluatedSkills={user.evaluatedSkills}
             />
-          </GlassCard>
 
-          <GlassCard className="h-full min-h-[320px]">
-            <EducationCard education={user.education} />
-          </GlassCard>
+          </div>
 
         </div>
 
-        {/* ROW 3 */}
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch">
+        {/* </div> */}
 
-          <GlassCard className="h-full min-h-[320px]">
-            <ProjectsCard projects={user.projects} />
-          </GlassCard>
+        {/* ROW 3: PROJECTS AND RESUME */}
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
 
-          <GlassCard className="h-full min-h-[320px]">
-            <ResumeCard user={user} />
-          </GlassCard>
+          <ProjectsCard projects={user.projects} />
+
+          <ResumeCard user={user} />
 
         </div>
 
       </div>
-
     </ProfileLayout>
-
   );
 };
 

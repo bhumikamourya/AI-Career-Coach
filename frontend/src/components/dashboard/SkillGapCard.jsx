@@ -1,244 +1,228 @@
-import { motion } from "framer-motion";
-import { FiTarget, FiAlertCircle, FiTrendingUp } from "react-icons/fi";
 
+import { motion } from "framer-motion";
 import {
-  ResponsiveContainer,
-  Sankey,
-  Tooltip,
-} from "recharts";
+  FiTarget,
+  FiAlertCircle,
+  FiTrendingUp,
+  FiCheckCircle,
+  FiBookOpen
+} from "react-icons/fi";
 
 const SkillGapCard = ({ skillGap }) => {
+  // Remove duplicate skill names without changing backend data
+  const getUniqueSkills = (skills = []) => {
+    const unique = new Map();
 
-  const missing = skillGap?.missingSkills || [];
-  const weak = skillGap?.weakSkills || [];
+    skills.forEach((skill) => {
+      if (typeof skill !== "string" || !skill.trim()) return;
+
+      const normalized = skill.trim().toLowerCase();
+
+      if (!unique.has(normalized)) {
+        unique.set(normalized, skill.trim());
+      }
+    });
+
+    return Array.from(unique.values());
+  };
+
+  const missing = getUniqueSkills(skillGap?.missingSkills);
+  const weak = getUniqueSkills(skillGap?.weakSkills).filter(
+    (skill) =>
+      !missing.some(
+        (item) => item.toLowerCase() === skill.toLowerCase()
+      )
+  );
 
   const hasNoData = missing.length === 0 && weak.length === 0;
 
-  // DYNAMIC CHART DATA FROM BACKEND DATA
- const chartData = [
+  const firstPriority = missing[0] || weak[0];
 
-  ...missing.map((skill, i) => ({
-    x: i + 1,
-    y: 3,
-    z: 100,
-    skill,
-    type: "Missing",
-  })),
-
-  ...weak.map((skill, i) => ({
-    x: i + 1,
-    y: 2,
-    z: 70,
-    skill,
-    type: "Weak",
-  })),
-];
-
-const sankeyData = {
-  nodes: [
-    { name: "Skill Gap"},
-
-    ...missing.map((s) => ({
-      name: s,
-    })),
-
-    ...weak.map((s) => ({
-      name: s,
-    })),
-
-    { name: "Readiness" },
-  ],
-
-  links: [
-
-  ...missing.map((s, i) => ({
-    source: 0,
-    target: i + 1,
-    value: 10,
-  })),
-
-  ...weak.map((s, i) => ({
-    source: 0,
-    target: i + missing.length + 1,
-    value: 6,
-  })),
-
-],
-};
   return (
     <motion.div
       initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`flex flex-col`}
+      className="w-full"
     >
-
       {/* HEADER */}
-      <div className="flex items-center justify-between">
+      <div className="mb-5">
+        <div className="flex items-center gap-2">
+          <FiTarget className="text-indigo-500" size={19} />
 
-        <h3 className="flex items-center gap-2 font-semibold text-slate-700">
-          <FiTarget className="text-indigo-500" />
-          Skill Gap Analysis
-        </h3>
-
-      </div>
-
-     {/* SANKEY DIAGRAM */}
-{/* SANKEY DIAGRAM */}
-<div className="mt-6 h-[320px] w-full">
-
-  <ResponsiveContainer width="100%" height="100%">
-
-    <Sankey
-      data={sankeyData}
-      nodePadding={35}
-      margin={{
-        top: 20,
-        right: 40,
-        bottom: 20,
-        left: 40,
-      }}
-
-      node={{
-  fill: "#a89cff",
-  stroke: "#9689ff",
-  strokeWidth: 1.5,
-}}
-
-      link={{
-  stroke: "url(#mainGradient)",
-  strokeOpacity: 0.55,
-}}
-    >
-
-      {/* GRADIENT DEFINITIONS */}
-      <defs>
-
-        <linearGradient
-          id="mainGradient"
-          x1="0"
-          y1="0"
-          x2="1"
-          y2="1"
-        >
-
-          <stop
-            offset="0%"
-            stopColor="#9689ff"
-          />
-
-          <stop
-            offset="100%"
-            stopColor="#ffbe94"
-          />
-
-        </linearGradient>
-
-      </defs>
-
-      <Tooltip
-        contentStyle={{
-          borderRadius: "14px",
-          border: "none",
-          background: "rgba(255,255,255,0.9)",
-          backdropFilter: "blur(10px)",
-          fontSize: "12px",
-        }}
-      />
-
-    </Sankey>
-
-  </ResponsiveContainer>
-
-</div>
-      {/* EMPTY TEXT */}
-      {hasNoData ? (
-
-        <div className="mt-4 text-sm text-slate-500">
-
-          <p>No skill gap detected.</p>
-
-          <p className="mt-2 text-indigo-600 font-medium">
-            ✅ Your current skills are well aligned
-          </p>
-
+          <h3 className="font-bold text-slate-700">
+            Skill Gap Analysis
+          </h3>
         </div>
 
+        <p className="text-xs text-slate-400 mt-1">
+          Understand which skills you need to learn and improve
+        </p>
+      </div>
+
+      {hasNoData ? (
+        /* EMPTY STATE */
+        <div className="rounded-2xl bg-emerald-50/70 border border-emerald-100 p-5">
+          <div className="flex items-center gap-2 text-emerald-700 font-semibold">
+            <FiCheckCircle size={18} />
+            No skill gaps detected
+          </div>
+
+          <p className="text-sm text-slate-500 mt-2">
+            Your evaluated skills are currently aligned with the
+            requirements available for your target role.
+          </p>
+        </div>
       ) : (
+        <div className="space-y-5">
 
-        <>
+          {/* SUMMARY CARDS */}
+          <div className="grid grid-cols-2 gap-3">
 
-          {/* CONTENT */}
-          <div className="mt-4 space-y-4">
+            <div className="bg-rose-50/70 border border-rose-100 rounded-2xl p-3 sm:p-4">
+              <div className="flex items-center gap-2 text-rose-600">
+                <FiAlertCircle size={15} />
 
-            {/* MISSING */}
-            {missing.length > 0 && (
-              <div>
-
-                <p className="text-xs font-semibold text-red-500 flex items-center gap-1">
-                  <FiAlertCircle /> Missing Skills
-                </p>
-
-                <div className="flex flex-wrap gap-2 mt-2">
-
-                  {missing.map((skill, i) => (
-                    <span
-                      key={i}
-                      className="px-3 py-1 text-xs font-medium bg-red-100 text-red-600 rounded-full"
-                    >
-                      {skill}
-                    </span>
-                  ))}
-
-                </div>
-
+                <span className="text-xs font-semibold">
+                  Missing Skills
+                </span>
               </div>
-            )}
 
-            {/* WEAK */}
-            {weak.length > 0 && (
-              <div>
-
-                <p className="text-xs font-semibold text-yellow-500 flex items-center gap-1">
-                  <FiTrendingUp /> Weak Skills
-                </p>
-
-                <div className="flex flex-wrap gap-2 mt-2">
-
-                  {weak.map((skill, i) => (
-                    <span
-                      key={i}
-                      className="px-3 py-1 text-xs font-medium bg-yellow-100 text-yellow-600 rounded-full"
-                    >
-                      {skill}
-                    </span>
-                  ))}
-
-                </div>
-
-              </div>
-            )}
-
-            {/* NO GAPS BUT DATA EXISTS */}
-            {missing.length === 0 && weak.length === 0 && (
-              <p className="text-sm text-gray-400 font-medium">
-                No skillGap Detected
+              <p className="text-2xl font-extrabold text-slate-700 mt-2">
+                {missing.length}
               </p>
+
+              <p className="text-[11px] text-slate-400 mt-1">
+                Need to learn
+              </p>
+            </div>
+
+            <div className="bg-amber-50/70 border border-amber-100 rounded-2xl p-3 sm:p-4">
+              <div className="flex items-center gap-2 text-amber-600">
+                <FiTrendingUp size={15} />
+
+                <span className="text-xs font-semibold">
+                  Needs Improvement
+                </span>
+              </div>
+
+              <p className="text-2xl font-extrabold text-slate-700 mt-2">
+                {weak.length}
+              </p>
+
+              <p className="text-[11px] text-slate-400 mt-1">
+                Need practice
+              </p>
+            </div>
+
+          </div>
+
+          {/* SKILL LISTS - TWO COLUMNS */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+            {/* MISSING SKILLS */}
+            {missing.length > 0 && (
+              <div className="min-w-0">
+
+                <div className="flex items-center gap-2 mb-3">
+                  <FiAlertCircle
+                    className="text-rose-500"
+                    size={15}
+                  />
+
+                  <h4 className="text-sm font-bold text-slate-700">
+                    Skills to Learn
+                  </h4>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {missing.map((skill, index) => (
+                    <span
+                      key={skill.toLowerCase()}
+                      className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-rose-50 border border-rose-100 text-xs font-medium text-slate-700"
+                    >
+                      <span className="text-rose-500 font-bold">
+                        {index + 1}.
+                      </span>
+
+                      <span className="break-words">
+                        {skill}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+
+              </div>
+            )}
+
+            {/* WEAK SKILLS */}
+            {weak.length > 0 && (
+              <div className="min-w-0">
+
+                <div className="flex items-center gap-2 mb-3">
+                  <FiTrendingUp
+                    className="text-amber-500"
+                    size={15}
+                  />
+
+                  <h4 className="text-sm font-bold text-slate-700">
+                    Skills to Improve
+                  </h4>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {weak.map((skill, index) => (
+                    <span
+                      key={skill.toLowerCase()}
+                      className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-100 text-xs font-medium text-slate-700"
+                    >
+                      <span className="text-amber-600 font-bold">
+                        {index + 1}.
+                      </span>
+
+                      <span className="break-words">
+                        {skill}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+
+              </div>
             )}
 
           </div>
 
-          {/* ACTION */}
-          <div className="mt-5 pt-4 border-t border-slate-200">
+          {/* RECOMMENDED NEXT STEP */}
+          {firstPriority && (
+            <div className="pt-4 border-t border-slate-200">
 
-            <p className="text-sm text-indigo-600 font-medium">
-              👉 Focus on {missing[0] || weak[0] || "advanced topics"} to improve faster
-            </p>
+              <div className="flex items-start gap-3 p-3 sm:p-4 rounded-2xl bg-indigo-50/60 border border-indigo-100">
 
-          </div>
+                <div className="p-2 bg-white rounded-xl text-indigo-500 shrink-0">
+                  <FiBookOpen size={17} />
+                </div>
 
-        </>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold text-indigo-500 uppercase tracking-wider">
+                    Recommended Next Step
+                  </p>
+
+                  <p className="text-sm font-bold text-slate-700 mt-1">
+                    Start with {firstPriority}
+                  </p>
+
+                  <p className="text-xs text-slate-500 mt-1">
+                    Focus on this skill first to work towards
+                    your target role.
+                  </p>
+                </div>
+
+              </div>
+
+            </div>
+          )}
+
+        </div>
       )}
-
     </motion.div>
   );
 };

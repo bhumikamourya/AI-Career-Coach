@@ -1,33 +1,49 @@
+
 const EducationCard = ({ education }) => {
-    return (
-        <div className="bg-gradient-to-br from-[#d9d4ff]/40 to-[#ffecde]/40 backdrop-blur-xl border border-white/60 p-8 rounded-[2.5rem] shadow-xl min-h-[260px] flex flex-col">
+  const educationList = education || [];
 
-            <h3 className="text-lg font-extrabold text-[#3b3a4a] mb-4">
-                Education
-            </h3>
+  return (
+    <div className="w-full min-w-0 bg-gradient-to-br from-[#d9d4ff]/40 to-[#ffecde]/40 backdrop-blur-xl border border-white/60 p-6 sm:p-7 rounded-[2rem] shadow-xl">
 
+      <div className="mb-5">
+        <h3 className="text-lg font-extrabold text-[#3b3a4a]">
+          Education
+        </h3>
 
-            <div className="space-y-3">
-                {education && education.length > 0 ? (
-                    education.map((edu, i) => (
-                        <div key={i} className="p-4 bg-white/60 rounded-2xl border">
-                            <p className="font-bold text-sm text-[#3b3a4a]">
-                                {edu.college}
-                            </p>
-                            <p className="text-xs text-slate-500">
-                                {edu.degree}
-                            </p>
-                        </div>
-                    ))
-                ) : (
-                    <p className="text-xs text-slate-400 italic">
-                        No education added
-                    </p>
-                )}
+        <p className="text-xs text-slate-400 mt-1">
+          Your academic background
+        </p>
+      </div>
+
+      <div className="space-y-3">
+
+        {educationList.length > 0 ? (
+          educationList.map((edu, i) => (
+            <div
+              key={i}
+              className="p-4 bg-white/60 rounded-2xl border border-white/70"
+            >
+              <p className="font-bold text-sm text-[#3b3a4a] break-words">
+                {edu.college}
+              </p>
+
+              <p className="text-xs text-slate-500 mt-1 break-words">
+                {edu.degree}
+              </p>
             </div>
+          ))
+        ) : (
+          <div className="bg-white/50 rounded-2xl p-4">
+            <p className="text-sm text-slate-400 italic">
+              No education added
+            </p>
+          </div>
+        )}
 
-        </div>
-    );
+      </div>
+
+    </div>
+  );
 };
 
 export default EducationCard;

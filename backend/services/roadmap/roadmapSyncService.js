@@ -42,7 +42,6 @@ const syncRoadmapWithProgress = (user, roadmap) => {
     };
   });
 
-  // Keep only topics in the current active roadmap. Role-specific snapshots are stored separately.
   user.progress = activeProgress;
   return updatedRoadmap;
 };

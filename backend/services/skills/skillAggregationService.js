@@ -5,7 +5,6 @@ const buildCombinedSkills = (user, targetRole = user?.targetRole) => {
     if (skill?.name) skillMap.set(skill.name.trim().toLowerCase(), { ...(skill.toObject ? skill.toObject() : skill) });
   });
 
-  // Assessment evidence only overrides profile/resume evidence for the role it belongs to.
   (user.evaluatedSkills || [])
     .filter((skill) => skill?.name && (
       !skill.role ||

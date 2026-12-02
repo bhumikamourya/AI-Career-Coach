@@ -45,7 +45,6 @@ const updateUserProgress = async (userId, topic, type) => {
     occurredAt: new Date()
   });
 
-  // Retain a bounded activity history; consistency uses the latest 30 days.
   if (user.learningActivity.length > 500) {
     user.learningActivity = user.learningActivity.slice(-500);
   }

@@ -1,9 +1,13 @@
-require("dotenv").config();
+const path = require("path");
+
+require("dotenv").config({
+  path: path.resolve(__dirname, "../.env")
+});
 
 const axios = require("axios");
 
-// API KEYS
 
+// API KEYS
 const keys = [
   process.env.GEMINI_KEY_1,
   process.env.GEMINI_KEY_2,
@@ -11,11 +15,10 @@ const keys = [
 ].filter(Boolean);
 
 if (!keys.length) {
-  throw new Error("❌ No Gemini API keys found");
+  throw new Error("No Gemini API keys found");
 }
 
 // MODELS
-
 const MODELS = [
   "gemini-2.5-flash-lite",
   "gemini-2.0-flash-lite",
@@ -29,16 +32,7 @@ let keyIndex = 0;
 // temporarily blocked keys
 const blockedKeys = new Map();
 
-/*
-blockedKeys structure:
-
-{
-  API_KEY : unblockTimestamp
-}
-*/
-
 // GET AVAILABLE KEY
-
 function getAvailableKey() {
   const now = Date.now();
 
@@ -64,7 +58,6 @@ function getAvailableKey() {
 }
 
 // WAIT FUNCTION
-
 function wait(ms) {
   return new Promise((resolve) =>
     setTimeout(resolve, ms)
@@ -72,7 +65,6 @@ function wait(ms) {
 }
 
 // EXTRACT RETRY TIME
-
 function extractRetryTime(message) {
 
   if (!message) return 15000;
@@ -91,7 +83,6 @@ function extractRetryTime(message) {
 }
 
 // GEMINI CALL
-
 async function callGemini(
   prompt,
   retry = 0
@@ -100,7 +91,7 @@ async function callGemini(
   // max retries
   if (retry >= 3) {
     throw new Error(
-      "❌ All Gemini retries failed"
+      " All Gemini retries failed"
     );
   }
 

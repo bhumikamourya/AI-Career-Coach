@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 const Role = require("../models/Role");
 
-// GET ALL ROLES
+// GET all roles
 router.get("/", async (req, res) => {
   try {
     const roles = await Role.find().select("name");

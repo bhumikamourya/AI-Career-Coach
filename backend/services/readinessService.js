@@ -79,7 +79,6 @@ const calculateConsistency = (user) => {
 
   if (!activeDays.size) return null;
 
-  // A sustainable target of 12 learning days in a rolling 30-day window.
   return Math.min(100, (activeDays.size / 12) * 100);
 };
 
@@ -139,7 +138,6 @@ exports.calculateReadiness = async (user, gap) => {
     .filter(([, value]) => !Number.isFinite(value))
     .map(([key]) => key);
 
-  // Interview performance is optional before the first interview; requiring it would create a deadlock.
   const coreComponents = ["skillStrength", "roadmapProgress", "testPerformance", "consistency"];
   const hasCoreEvidence = coreComponents.every((key) => Number.isFinite(components[key]));
 

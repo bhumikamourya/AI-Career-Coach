@@ -83,7 +83,6 @@ exports.deleteUserSkill = async (userId, skillName) => {
   user.skills = (user.skills || []).filter(
     (skill) => skill.name.toLowerCase() !== skillName.toLowerCase()
   );
-  // Assessment records remain as historical evidence; the profile skill can be re-added later.
   user.isProfileComplete = user.calculateProfileCompletion();
   await user.save();
   return user;
