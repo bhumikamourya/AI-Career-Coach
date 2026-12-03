@@ -25,6 +25,7 @@ import SkillsCard from "../components/Profile/left/SkillsCard";
 import PreferencesCard from "../components/Profile/right/PreferencesCard";
 import ProjectsCard from "../components/Profile/right/ProjectsCard";
 import EducationCard from "../components/Profile/right/EducationCard";
+import ExperienceCard from "../components/Profile/right/ExperienceCard";
 import ResumeCard from "../components/Profile/right/ResumeCard";
 
 import Loader from "../components/common/Loader";
@@ -70,10 +71,10 @@ const ProfilePage = () => {
     return score;
   }, [user]);
 
-  const handleChange = (e) => {
+  const handleChange = (event) => {
     setForm({
       ...form,
-      [e.target.name]: e.target.value
+      [event.target.name]: event.target.value
     });
   };
 
@@ -96,8 +97,8 @@ const ProfilePage = () => {
     if (!skillInput.trim()) return;
 
     const exists = (user.skills || []).some(
-      (s) =>
-        s.name.toLowerCase() === skillInput.trim().toLowerCase()
+      (skill) =>
+        skill.name.toLowerCase() === skillInput.trim().toLowerCase()
     );
 
     if (exists) {
@@ -114,7 +115,6 @@ const ProfilePage = () => {
       ).unwrap();
 
       setSkillInput("");
-
       toast.success("Skill added successfully");
     } catch (err) {
       toast.error(err.message || "Failed to add skill");
@@ -163,7 +163,6 @@ const ProfilePage = () => {
 
         {/* ROW 1: PROFILE AND PREFERENCES */}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
-
           <ProfileCard user={user} />
 
           <PreferencesCard
@@ -177,15 +176,12 @@ const ProfilePage = () => {
             handleAddSkill={handleAddSkill}
             roles={roles || []}
           />
-
         </div>
 
         {/* ROW 2: SKILLS, EDUCATION AND AI INSIGHTS */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
 
-          {/* LEFT COLUMN: SKILLS + EDUCATION */}
           <div className="flex flex-col gap-6 min-w-0">
-
             <SkillsCard
               user={user}
               onDelete={handleDeleteSkill}
@@ -194,29 +190,25 @@ const ProfilePage = () => {
             <EducationCard
               education={user.education}
             />
-
           </div>
 
-          {/* RIGHT COLUMN: AI INSIGHTS */}
           <div className="min-w-0">
-
             <AIInsightsCard
               evaluatedSkills={user.evaluatedSkills}
             />
-
           </div>
-
         </div>
 
-        {/* </div> */}
-
-        {/* ROW 3: PROJECTS AND RESUME */}
+        {/* ROW 3: PROJECTS, EXPERIENCE AND RESUME */}
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
 
-          <ProjectsCard projects={user.projects} />
+          <div className="flex flex-col gap-6 min-w-0">
+            <ProjectsCard projects={user.projects} />
+
+            <ExperienceCard experience={user.experience} />
+          </div>
 
           <ResumeCard user={user} />
-
         </div>
 
       </div>

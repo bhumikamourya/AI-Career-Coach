@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 const resumeSchema = new mongoose.Schema({
@@ -17,15 +18,19 @@ const resumeSchema = new mongoose.Schema({
     name: {
       type: String,
       trim: true
-    }, email: {
+    },
+
+    email: {
       type: String,
       trim: true
     },
+
     education: [
       {
         college: String,
         degree: String,
-        year: String
+        year: String,
+        cgpa: String
       }
     ],
 
@@ -33,7 +38,8 @@ const resumeSchema = new mongoose.Schema({
       {
         type: String,
         trim: true
-      }],
+      }
+    ],
 
     projects: [
       {
@@ -42,12 +48,24 @@ const resumeSchema = new mongoose.Schema({
         techStack: [String]
       }
     ],
+
+    // Keep the old string field for Resume Builder compatibility.
     experience: {
       type: String,
       default: ""
-    }
+    },
+
+    // Structured experience extracted from uploaded resumes.
+    experienceEntries: [
+      {
+        position: String,
+        company: String,
+        duration: String,
+        description: String
+      }
+    ]
   },
-  // SOURCE TRACKING
+
   source: {
     type: String,
     enum: ["upload", "builder"],

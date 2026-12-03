@@ -1,12 +1,18 @@
+
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
+import { useDispatch } from "react-redux";
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
+
 import { uploadResume } from "../services/api";
+import { fetchProfile } from "../redux/slices/profileSlice";
 
 const ResumeUpload = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+
   const [file, setFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState(null);
@@ -51,12 +57,18 @@ const ResumeUpload = () => {
 
     try {
       const response = await uploadResume(formData);
+
       setResult(response);
+
+      // Refresh profile data after the backend has saved the merged data.
+      await dispatch(fetchProfile()).unwrap();
 
       toast.success("Resume uploaded and processed successfully.");
     } catch (error) {
       toast.error(
-        error.response?.data?.message || "Resume upload failed. Please try again."
+        error.response?.data?.message ||
+          error.message ||
+          "Resume upload failed. Please try again."
       );
     } finally {
       setLoading(false);
@@ -64,6 +76,20 @@ const ResumeUpload = () => {
   };
 
   const extractedSkills = result?.extractedSkills || [];
+  const extractedEducation = result?.extractedEducation || [];
+  const extractedProjects = result?.extractedProjects || [];
+  const extractedExperience = result?.extractedExperience || [];
+
+  const renderCount = (label, count) => (
+    <div className="bg-indigo-50/70 rounded-xl p-3">
+      <p className="text-xl font-extrabold text-indigo-600">
+        {count}
+      </p>
+      <p className="text-xs text-slate-500">
+        {label}
+      </p>
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-gradient-to-tr from-[#f0f2f5] via-[#f5f0ff] to-[#f3e3d5] px-4 py-10">
@@ -92,8 +118,8 @@ const ResumeUpload = () => {
             </h1>
 
             <p className="text-slate-500 mt-3">
-              Upload your PDF or DOCX resume so we can extract your skills,
-              education, and projects.
+              Upload your PDF or DOCX resume to extract your skills,
+              education, projects, and experience.
             </p>
           </div>
 
@@ -107,9 +133,11 @@ const ResumeUpload = () => {
               />
 
               <span className="text-4xl block mb-3">⬆️</span>
+
               <span className="font-bold text-slate-700 block">
                 {file ? file.name : "Choose your resume"}
               </span>
+
               <span className="text-sm text-slate-400 block mt-2">
                 PDF or DOCX format
               </span>
@@ -131,15 +159,24 @@ const ResumeUpload = () => {
               </h2>
 
               <p className="text-sm text-slate-500 mt-2">
-                Your extracted resume information has been saved. You can
-                review your updated roadmap on the dashboard.
+                Your extracted information has been saved. Existing profile
+                projects and education were preserved, and duplicate entries
+                were skipped.
               </p>
 
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
+                {renderCount("Skills", extractedSkills.length)}
+                {renderCount("Education", extractedEducation.length)}
+                {renderCount("Projects", extractedProjects.length)}
+                {renderCount("Experience", extractedExperience.length)}
+              </div>
+
               {extractedSkills.length > 0 && (
-                <div className="mt-4">
+                <div className="mt-5">
                   <p className="text-sm font-semibold text-slate-600 mb-2">
                     Extracted skills
                   </p>
+
                   <div className="flex flex-wrap gap-2">
                     {extractedSkills.map((skill, index) => (
                       <span
@@ -155,10 +192,10 @@ const ResumeUpload = () => {
 
               <button
                 type="button"
-                onClick={() => navigate("/dashboard")}
+                onClick={() => navigate("/profile")}
                 className="mt-6 px-6 py-3 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition"
               >
-                Go to Dashboard
+                View Updated Profile
               </button>
             </div>
           )}

@@ -61,9 +61,34 @@ const userSchema = new mongoose.Schema({
     strategy: String,
     motivation: String
   },
+ education: {
+  type: [{
+    college: { type: String, default: "" },
+    degree: { type: String, default: "" },
+    year: { type: String, default: "" },
+    cgpa: { type: String, default: "" }
+  }],
+  default: []
+},
 
-  education: [{ college: String, degree: String, year: String }],
-  projects: [{ title: String, description: String, techStack: [String] }],
+  projects: {
+    type: [{
+      title: { type: String, default: "" },
+      description: { type: String, default: "" },
+      techStack: { type: [String], default: [] }
+    }],
+    default: []
+  },
+
+  experience: {
+    type: [{
+      position: { type: String, default: "" },
+      company: { type: String, default: "" },
+      duration: { type: String, default: "" },
+      description: { type: String, default: "" }
+    }],
+    default: []
+  },
   resumeType: { type: String, enum: ["upload", "builder"], default: null },
   resumeUrl: { type: String },
 

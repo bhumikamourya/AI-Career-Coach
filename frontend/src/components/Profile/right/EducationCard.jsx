@@ -16,20 +16,35 @@ const EducationCard = ({ education }) => {
       </div>
 
       <div className="space-y-3">
-
         {educationList.length > 0 ? (
-          educationList.map((edu, i) => (
+          educationList.map((edu, index) => (
             <div
-              key={i}
+              key={`${edu.college}-${edu.degree}-${index}`}
               className="p-4 bg-white/60 rounded-2xl border border-white/70"
             >
-              <p className="font-bold text-sm text-[#3b3a4a] break-words">
-                {edu.college}
-              </p>
+              {edu.college && (
+                <p className="font-bold text-sm text-[#3b3a4a] break-words">
+                  {edu.college}
+                </p>
+              )}
 
-              <p className="text-xs text-slate-500 mt-1 break-words">
-                {edu.degree}
-              </p>
+              {edu.degree && (
+                <p className="text-xs text-slate-500 mt-1 break-words">
+                  {edu.degree}
+                </p>
+              )}
+
+              {edu.year && (
+                <p className="text-xs text-indigo-500 mt-1">
+                  {edu.year}
+                </p>
+              )}
+
+              {edu.cgpa && (
+                <p className="text-xs text-slate-600 mt-1">
+                  CGPA: {edu.cgpa}
+                </p>
+              )}
             </div>
           ))
         ) : (
@@ -39,7 +54,6 @@ const EducationCard = ({ education }) => {
             </p>
           </div>
         )}
-
       </div>
 
     </div>
