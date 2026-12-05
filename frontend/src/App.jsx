@@ -1,6 +1,8 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import Register from "./pages/Register";
 import Login from "./pages/Login";
+import VerifyEmail from "./pages/VerifyEmail";
+
 import DashboardContainer from "./pages/DashboardContainer";
 import ResumeUpload from "./pages/ResumeUpload";
 import ResumeBuilder from "./pages/ResumeBuilder";
@@ -19,6 +21,7 @@ function App() {
       <Routes>
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
 
         <Route path="/" element={<Home />} />
         <Route path="/dashboard" element={<DashboardContainer />} />

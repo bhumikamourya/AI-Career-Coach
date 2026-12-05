@@ -17,6 +17,33 @@ const userSchema = new mongoose.Schema({
   email: { type: String, required: true, lowercase: true, unique: true, trim: true },
   password: { type: String, required: true },
 
+  // Email verification
+  // Default true preserves existing accounts that predate OTP verification.
+  // New registrations explicitly set this to false.
+  isEmailVerified: {
+    type: Boolean,
+    default: true
+  },
+
+  emailVerificationOTPHash: {
+    type: String,
+    default: null
+  },
+
+  emailVerificationOTPExpiry: {
+    type: Date,
+    default: null
+  },
+
+  emailVerificationAttempts: {
+    type: Number,
+    default: 0
+  },
+  emailVerificationLastSentAt: {
+    type: Date,
+    default: null
+  },
+
   skills: {
     type: [{
       name: { type: String, required: true, trim: true },
@@ -61,15 +88,15 @@ const userSchema = new mongoose.Schema({
     strategy: String,
     motivation: String
   },
- education: {
-  type: [{
-    college: { type: String, default: "" },
-    degree: { type: String, default: "" },
-    year: { type: String, default: "" },
-    cgpa: { type: String, default: "" }
-  }],
-  default: []
-},
+  education: {
+    type: [{
+      college: { type: String, default: "" },
+      degree: { type: String, default: "" },
+      year: { type: String, default: "" },
+      cgpa: { type: String, default: "" }
+    }],
+    default: []
+  },
 
   projects: {
     type: [{

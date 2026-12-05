@@ -207,11 +207,11 @@ const ProfilePage = () => {
           </div>
 
           <div className="flex flex-col gap-6 min-w-0">
-
-            <ExperienceCard experience={user.experience} />
-            <ResumeCard user={user} />
+           <ExperienceCard experience={user.experience} />
           </div>
         </div>
+
+        <ResumeCard user={user} />
 
       </div>
     </ProfileLayout>

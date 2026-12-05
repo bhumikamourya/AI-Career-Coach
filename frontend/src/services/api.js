@@ -30,6 +30,16 @@ export const loginUser = async (data) => {
   return res.data;
 };
 
+export const verifyEmailOTP = async (data) => {
+  const res = await API.post("/auth/verify-email", data);
+  return res.data;
+};
+
+export const resendEmailOTP = async (data) => {
+  const res = await API.post("/auth/resend-otp", data);
+  return res.data;
+};
+
 export const updatePassword = async (data) => {
   const res = await API.put(
     "/user/update-password",
@@ -43,7 +53,6 @@ export const updatePassword = async (data) => {
 
 export const getRoles = async () => {
   const res = await API.get("/roles");
-
   return res.data;
 };
 
@@ -51,7 +60,6 @@ export const getRoles = async () => {
 
 export const getProfile = async () => {
   const res = await API.get("/user/profile");
-
   return res.data;
 };
 
@@ -66,16 +74,13 @@ export const updateProfile = async (data) => {
 
 /*  RESUME  */
 
-export const uploadResume = async (
-  formData
-) => {
+export const uploadResume = async (formData) => {
   const res = await API.post(
     "/resume",
     formData,
     {
       headers: {
-        "Content-Type":
-          "multipart/form-data",
+        "Content-Type": "multipart/form-data",
       },
     }
   );
@@ -101,9 +106,7 @@ export const getResume = async () => {
 };
 
 /*  PRACTICE  */
-
 /* GET QUESTIONS */
-
 export const generatePracticeQuestions =
   async () => {
     const res = await API.get(

@@ -1,15 +1,24 @@
+
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 
 import {
   loginUser,
   registerUser,
+  verifyEmailOTP,
+  resendEmailOTP,
   getRoles
 } from "../../services/api";
 
-const user = JSON.parse(localStorage.getItem("user"));
+const getStoredUser = () => {
+  try {
+    return JSON.parse(localStorage.getItem("user")) || null;
+  } catch {
+    return null;
+  }
+};
 
 const initialState = {
-  user: user || null,
+  user: getStoredUser(),
   token: localStorage.getItem("token") || null,
 
   roles: [],
@@ -18,7 +27,7 @@ const initialState = {
   error: null
 };
 
-/* ================= LOGIN ================= */
+/* LOGIN */
 
 export const login = createAsyncThunk(
   "auth/login",
@@ -41,46 +50,73 @@ export const login = createAsyncThunk(
   }
 );
 
-/* ================= REGISTER ================= */
+/* REGISTER */
 
 export const registerUserThunk = createAsyncThunk(
   "auth/register",
   async (data, thunkAPI) => {
     try {
+      // Registration sends OTP but does not create a login session.
       const res = await registerUser(data);
-
-      localStorage.setItem("token", res.token);
-
-      if (res.user) {
-        localStorage.setItem(
-          "user",
-          JSON.stringify(res.user)
-        );
-      }
 
       return res;
     } catch (err) {
       return thunkAPI.rejectWithValue(
-        err.response?.data?.message ||
-          "Registration failed"
+        err.response?.data?.message || "Registration failed"
       );
     }
   }
 );
 
-/* ================= FETCH ROLES ================= */
+/* VERIFY EMAIL */
+
+export const verifyEmailThunk = createAsyncThunk(
+  "auth/verifyEmail",
+  async (data, thunkAPI) => {
+    try {
+      const res = await verifyEmailOTP(data);
+
+      // Store session only after successful OTP verification.
+      localStorage.setItem("token", res.token);
+      localStorage.setItem(
+        "user",
+        JSON.stringify(res.user)
+      );
+
+      return res;
+    } catch (err) {
+      return thunkAPI.rejectWithValue(
+        err.response?.data?.message || "OTP verification failed"
+      );
+    }
+  }
+);
+
+/* RESEND OTP */
+
+export const resendOTPThunk = createAsyncThunk(
+  "auth/resendOTP",
+  async (data, thunkAPI) => {
+    try {
+      return await resendEmailOTP(data);
+    } catch (err) {
+      return thunkAPI.rejectWithValue(
+        err.response?.data?.message || "Unable to resend OTP"
+      );
+    }
+  }
+);
+
+/* FETCH ROLES */
 
 export const fetchRoles = createAsyncThunk(
   "auth/fetchRoles",
   async (_, thunkAPI) => {
     try {
-      const res = await getRoles();
-
-      return res;
+      return await getRoles();
     } catch (err) {
       return thunkAPI.rejectWithValue(
-        err.response?.data?.message ||
-          "Failed to fetch roles"
+        err.response?.data?.message || "Failed to fetch roles"
       );
     }
   }
@@ -88,7 +124,6 @@ export const fetchRoles = createAsyncThunk(
 
 const authSlice = createSlice({
   name: "auth",
-
   initialState,
 
   reducers: {
@@ -108,7 +143,7 @@ const authSlice = createSlice({
   extraReducers: (builder) => {
     builder
 
-      /* ===== LOGIN ===== */
+      /* LOGIN */
 
       .addCase(login.pending, (state) => {
         state.loading = true;
@@ -117,44 +152,67 @@ const authSlice = createSlice({
 
       .addCase(login.fulfilled, (state, action) => {
         state.loading = false;
-
         state.user = action.payload.user;
         state.token = action.payload.token;
       })
 
       .addCase(login.rejected, (state, action) => {
         state.loading = false;
-
         state.error = action.payload;
       })
 
-      /* ===== REGISTER ===== */
+      /* REGISTER */
 
       .addCase(registerUserThunk.pending, (state) => {
         state.loading = true;
         state.error = null;
       })
 
-      .addCase(
-        registerUserThunk.fulfilled,
-        (state, action) => {
-          state.loading = false;
+      .addCase(registerUserThunk.fulfilled, (state) => {
+        state.loading = false;
+        // Do not set user or token here.
+      })
 
-          state.user = action.payload.user;
-          state.token = action.payload.token;
-        }
-      )
+      .addCase(registerUserThunk.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
 
-      .addCase(
-        registerUserThunk.rejected,
-        (state, action) => {
-          state.loading = false;
+      /* VERIFY EMAIL */
 
-          state.error = action.payload;
-        }
-      )
+      .addCase(verifyEmailThunk.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
 
-      /* ===== ROLES ===== */
+      .addCase(verifyEmailThunk.fulfilled, (state, action) => {
+        state.loading = false;
+        state.user = action.payload.user;
+        state.token = action.payload.token;
+      })
+
+      .addCase(verifyEmailThunk.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
+
+      /* RESEND OTP */
+
+      .addCase(resendOTPThunk.pending, (state) => {
+        state.loading = true;
+        state.error = null;
+      })
+
+      .addCase(resendOTPThunk.fulfilled, (state) => {
+        state.loading = false;
+      })
+
+      .addCase(resendOTPThunk.rejected, (state, action) => {
+        state.loading = false;
+        state.error = action.payload;
+      })
+
+      /* ROLES */
 
       .addCase(fetchRoles.pending, (state) => {
         state.loading = true;
@@ -162,19 +220,16 @@ const authSlice = createSlice({
 
       .addCase(fetchRoles.fulfilled, (state, action) => {
         state.loading = false;
-
         state.roles = action.payload;
       })
 
       .addCase(fetchRoles.rejected, (state, action) => {
         state.loading = false;
-
         state.error = action.payload;
       });
   }
 });
 
-export const { logout, clearAuthError } =
-  authSlice.actions;
+export const { logout, clearAuthError } = authSlice.actions;
 
 export default authSlice.reducer;

@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
 
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -7,6 +7,7 @@ import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
 import { useDispatch, useSelector } from "react-redux";
+
 import {
   fetchRoles,
   registerUserThunk,
@@ -17,7 +18,9 @@ const Register = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  const { roles, loading, error } = useSelector((state) => state.auth);
+  const { roles, loading, error } = useSelector(
+    (state) => state.auth
+  );
 
   const [form, setForm] = useState({
     name: "",
@@ -29,7 +32,6 @@ const Register = () => {
 
   const [activeSlide, setActiveSlide] = useState(0);
 
-  // Register page specific content for the right side
   const onboardingSteps = [
     {
       title: "Begin Your Journey",
@@ -57,7 +59,7 @@ const Register = () => {
     }, 4500);
 
     return () => clearInterval(timer);
-  }, [onboardingSteps.length]);
+  }, []);
 
   useEffect(() => {
     dispatch(fetchRoles());
@@ -68,7 +70,10 @@ const Register = () => {
   }, [dispatch]);
 
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    setForm({
+      ...form,
+      [e.target.name]: e.target.value
+    });
   };
 
   const handleSubmit = async (e) => {
@@ -83,27 +88,28 @@ const Register = () => {
       ...form,
       skills: form.skills
         ? form.skills.split(",").map((s) => ({
-          name: s.trim(),
-          level: "Beginner"
-        }))
+            name: s.trim(),
+            level: "Beginner"
+          })).filter((s) => s.name)
         : []
     };
 
     try {
-      const res = await dispatch(registerUserThunk(payload)).unwrap();
+      await dispatch(registerUserThunk(payload)).unwrap();
 
-      localStorage.setItem("token", res.token);
+      toast.success("OTP sent to your email");
 
-      toast.success("Registered successfully");
+      navigate(
+        `/verify-email?email=${encodeURIComponent(form.email.trim().toLowerCase())}`
+      );
 
-      navigate("/profile");
     } catch (err) {
-      toast.error(err.message || "Registration failed");
+      toast.error(err || "Registration failed");
     }
   };
 
   return (
-    <div className="h-screen w-full bg-gradient-to-tr from-[#f0f2f5] via-[#f5f0ff] to-[#f3e3d5] text-slate-700 flex items-center justify-center p-4 md:p-10 font-sans relative overflow-hidden">
+ <div className="h-screen w-full bg-gradient-to-tr from-[#f0f2f5] via-[#f5f0ff] to-[#f3e3d5] text-slate-700 flex items-center justify-center p-4 md:p-10 font-sans relative overflow-hidden">
       <ToastContainer
         position="top-right"
         autoClose={2500}
@@ -113,10 +119,9 @@ const Register = () => {
         pauseOnHover
         theme="light"
       />
-      {/* Background Decor */}
+
       <div className="absolute inset-0 z-0">
         <div className="absolute top-[-10%] left-[-5%] w-[500px] h-[500px] bg-indigo-200/30 rounded-full blur-[100px]"></div>
-
         <div className="absolute bottom-[-10%] right-[-5%] w-[500px] h-[500px] bg-orange-200/30 rounded-full blur-[100px]"></div>
       </div>
 
@@ -128,6 +133,7 @@ const Register = () => {
       >
 
         {/* LEFT SIDE: REGISTER FORM */}
+
         <div className="flex-1 p-6 md:p-12 flex flex-col justify-center bg-white/10">
 
           <div className="mb-10">
@@ -195,6 +201,7 @@ const Register = () => {
                 name="password"
                 type="password"
                 required
+                minLength={6}
                 value={form.password}
                 onChange={handleChange}
                 placeholder="Enter Password Here"
@@ -211,6 +218,7 @@ const Register = () => {
                 name="targetRole"
                 value={form.targetRole}
                 onChange={handleChange}
+                required
                 className="w-full px-4 py-2.5 border rounded-lg text-gray-700 focus:outline-none shadow-md bg-indigo-100 placeholder:text-gray-500 cursor-pointer appearance-none"
               >
                 <option value="">Select Role</option>
@@ -225,10 +233,8 @@ const Register = () => {
 
             <motion.button
               whileHover={{
-                background:
-                  "linear-gradient(to right, #818cf8, #a78bfa)",
-                boxShadow:
-                  "0 10px 20px -5px rgba(99, 102, 241, 0.6)"
+                background: "linear-gradient(to right, #818cf8, #a78bfa)",
+                boxShadow: "0 10px 20px -5px rgba(99, 102, 241, 0.6)"
               }}
               whileTap={{ scale: 0.98 }}
               type="submit"
@@ -237,6 +243,7 @@ const Register = () => {
             >
               {loading ? "Creating Account..." : "Create Account"}
             </motion.button>
+
           </form>
 
           <div className="mt-6 flex justify-center border-t border-indigo-50 pt-6">
@@ -251,13 +258,15 @@ const Register = () => {
               </button>
             </p>
           </div>
+
         </div>
 
         {/* RIGHT SIDE: VISUAL SECTION */}
+
         <div
           className="hidden md:flex flex-1 p-16 flex-col justify-end relative overflow-hidden bg-cover bg-center"
           style={{
-            backgroundImage: `linear-gradient(to top, rgba(129, 140, 248, 0.4), rgba(251, 146, 60, 0.1)), url('/assets/bg1.avif')`
+            backgroundImage: "linear-gradient(to top, rgba(129, 140, 248, 0.4), rgba(251, 146, 60, 0.1)), url('/assets/bg1.avif')"
           }}
         >
 
@@ -289,13 +298,15 @@ const Register = () => {
               {onboardingSteps.map((_, i) => (
                 <div
                   key={i}
-                  className={`h-1 rounded-full transition-all duration-500 ${activeSlide === i
+                  className={`h-1 rounded-full transition-all duration-500 ${
+                    activeSlide === i
                       ? "w-8 bg-white"
                       : "w-2 bg-white/30"
-                    }`}
+                  }`}
                 />
               ))}
             </div>
+
           </div>
         </div>
 
