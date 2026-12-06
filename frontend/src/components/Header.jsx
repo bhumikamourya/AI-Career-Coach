@@ -12,7 +12,7 @@ const Header = () => {
         onClick={() => navigate("/")}
       >
         <div className="w-10 h-10 bg-gradient-to-br from-[#818cf8] to-[#fb923c] rounded-xl shadow-lg flex items-center justify-center text-white font-black text-xl">A</div>
-        <span className="font-black text-2xl tracking-tighter text-slate-800 uppercase">ARCLANE</span>
+        <span className="font-black text-2xl tracking-tighter text-slate-800 uppercase">ARYNEXA</span>
       </motion.div>
 
       <div className="flex items-center gap-8">

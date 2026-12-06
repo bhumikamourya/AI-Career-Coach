@@ -13,7 +13,7 @@ const Footer = () => {
             </div>
 
             <span className="font-black text-sm sm:text-lg tracking-tighter text-slate-800 uppercase italic truncate">
-              ARCLANE
+              ARYNEXA
             </span>
           </div>
 
