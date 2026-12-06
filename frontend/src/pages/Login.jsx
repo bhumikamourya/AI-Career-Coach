@@ -105,7 +105,7 @@ const Login = () => {
 
           <div className="mb-10">
             <span className="text-indigo-400 font-bold tracking-[0.2em] text-[10px] uppercase">
-              ARYNEXA System
+              ARCLANE System
             </span>
 
             <h2 className="text-4xl font-bold text-slate-800 mt-2 mb-2 tracking-tight">

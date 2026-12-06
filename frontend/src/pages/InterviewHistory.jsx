@@ -48,9 +48,7 @@ const InterviewHistory = () => {
 
   }, []);
 
-  // =========================
   // LOADING UI
-  // =========================
 
   if (loading) {
 
@@ -358,11 +356,11 @@ const InterviewHistory = () => {
               "
             >
 
-              <Sparkles className="text-white" size={42} />
+              <Sparkles className="text-white" size={39} />
 
             </div>
 
-            <h2 className="text-4xl font-black text-[#35344a] mb-4">
+            <h2 className="text-4xl font-black text-[#35344a] mb-3">
 
               No Interviews Yet
 

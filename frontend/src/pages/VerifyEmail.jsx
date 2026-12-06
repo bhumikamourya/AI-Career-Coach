@@ -117,7 +117,7 @@ const VerifyEmail = () => {
           </div>
 
           <span className="text-indigo-400 font-bold tracking-[0.2em] text-[10px] uppercase">
-            ARYNEXA SECURITY
+            ARCLANE SECURITY
           </span>
 
           <h1 className="text-3xl font-bold text-slate-800 mt-3">
