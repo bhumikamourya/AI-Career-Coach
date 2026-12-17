@@ -1,3 +1,4 @@
+
 const path = require("path");
 
 require("dotenv").config({
@@ -5,7 +6,6 @@ require("dotenv").config({
 });
 
 const axios = require("axios");
-
 
 // API KEYS
 const keys = [
@@ -26,10 +26,8 @@ const MODELS = [
 ];
 
 // KEY USAGE TRACKING
-
 let keyIndex = 0;
 
-// temporarily blocked keys
 const blockedKeys = new Map();
 
 // GET AVAILABLE KEY
@@ -37,14 +35,11 @@ function getAvailableKey() {
   const now = Date.now();
 
   for (let i = 0; i < keys.length; i++) {
-
     const index = (keyIndex + i) % keys.length;
-
     const key = keys[index];
 
     const blockedUntil = blockedKeys.get(key);
 
-    // skip blocked key
     if (blockedUntil && blockedUntil > now) {
       continue;
     }
@@ -66,7 +61,6 @@ function wait(ms) {
 
 // EXTRACT RETRY TIME
 function extractRetryTime(message) {
-
   if (!message) return 15000;
 
   const match = message.match(
@@ -85,44 +79,39 @@ function extractRetryTime(message) {
 // GEMINI CALL
 async function callGemini(
   prompt,
-  retry = 0
+  retry = 0,
+  maxOutputTokens = 2048
 ) {
-
-  // max retries
   if (retry >= 3) {
     throw new Error(
-      " All Gemini retries failed"
+      "All Gemini retries failed"
     );
   }
 
-  // get working key
   const key = getAvailableKey();
 
-  // if all keys blocked
   if (!key) {
-
     console.log(
-      "⏳ All keys are temporarily blocked..."
+      "All Gemini keys are temporarily blocked."
     );
 
     await wait(20000);
 
     return callGemini(
       prompt,
-      retry + 1
+      retry + 1,
+      maxOutputTokens
     );
   }
 
-  // rotate model
-  const model =
-    MODELS[retry % MODELS.length];
+  const model = MODELS[retry % MODELS.length];
 
-  console.log("🤖 AI CALL STARTED");
+  console.log("AI CALL STARTED");
   console.log("MODEL:", model);
   console.log("RETRY:", retry);
+  console.log("MAX OUTPUT TOKENS:", maxOutputTokens);
 
   try {
-
     const res = await axios.post(
       `https://generativelanguage.googleapis.com/v1/models/${model}:generateContent?key=${key}`,
       {
@@ -139,7 +128,7 @@ async function callGemini(
         generationConfig: {
           temperature: 0.3,
           topP: 0.9,
-          maxOutputTokens: 2048
+          maxOutputTokens
         }
       },
       {
@@ -147,22 +136,19 @@ async function callGemini(
       }
     );
 
-    const text =
+    const responseText =
       res.data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
 
-    console.log("✅ AI SUCCESS");
+    console.log("AI RESPONSE RECEIVED");
 
-    if (!text.trim()) {
-      throw new Error(
-        "Empty AI response"
-      );
+    if (!responseText.trim()) {
+      throw new Error("Empty AI response");
     }
 
-    return text;
+    return responseText;
 
   } catch (err) {
-
-    console.log("❌ GEMINI ERROR");
+    console.log("GEMINI ERROR");
 
     const errorData =
       err.response?.data || err.message;
@@ -170,16 +156,11 @@ async function callGemini(
     console.log(errorData);
 
     // HANDLE 429 QUOTA ERROR
-    if (
-      err.response?.status === 429
-    ) {
+    if (err.response?.status === 429) {
+      const retryAfter = extractRetryTime(
+        errorData?.error?.message
+      );
 
-      const retryAfter =
-        extractRetryTime(
-          errorData?.error?.message
-        );
-
-      // block current key
       blockedKeys.set(
         key,
         Date.now() + retryAfter
@@ -189,48 +170,30 @@ async function callGemini(
 
       return callGemini(
         prompt,
-        retry + 1
+        retry + 1,
+        maxOutputTokens
       );
     }
 
     // HANDLE SERVER ERRORS
-
-    if (
-      err.response?.status >= 500
-    ) {
-
-
+    if (err.response?.status >= 500) {
       await wait(3000);
 
       return callGemini(
         prompt,
-        retry + 1
+        retry + 1,
+        maxOutputTokens
       );
     }
 
     // HANDLE TIMEOUT
-
-    if (
-      err.code === "ECONNABORTED"
-    ) {
-
+    if (err.code === "ECONNABORTED") {
       await wait(2000);
 
       return callGemini(
         prompt,
-        retry + 1
-      );
-    }
-
-    // OTHER ERRORS
-
-    if (retry < 5) {
-
-      await wait(2000);
-
-      return callGemini(
-        prompt,
-        retry + 1
+        retry + 1,
+        maxOutputTokens
       );
     }
 
@@ -239,5 +202,10 @@ async function callGemini(
 }
 
 // EXPORTS
-
-exports.askAI = callGemini;
+exports.askAI = (prompt, options = {}) => {
+  return callGemini(
+    prompt,
+    0,
+    options.maxOutputTokens || 2048
+  );
+};

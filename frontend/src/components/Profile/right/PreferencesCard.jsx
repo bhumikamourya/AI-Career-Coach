@@ -24,7 +24,8 @@ const PreferencesCard = ({
           name="targetRole"
           value={form.targetRole}
           onChange={handleChange}
-          className="w-full min-w-0 px-5 py-4 rounded-2xl bg-white/80 shadow-md text-slate-600 outline-none focus:ring-2 focus:ring-[#9689ff]/30"
+          // className="w-full min-w-0 px-5 py-4 rounded-2xl bg-white/80 shadow-md text-slate-600 outline-none focus:ring-2 focus:ring-[#9689ff]/30"
+          className="w-full px-4 py-2.5 border rounded-2xl text-gray-700 focus:outline-none shadow-md bg-indigo-100 placeholder:text-gray-500 cursor-pointer"
         >
           <option value="">Select Role</option>
 
@@ -64,7 +65,7 @@ const PreferencesCard = ({
           <select
             value={skillLevel}
             onChange={(e) => setSkillLevel(e.target.value)}
-            className="w-full lg:w-40 px-5 py-4 rounded-2xl bg-white/80 shadow-md outline-none"
+            className="w-full lg:w-40 px-5 py-4 rounded-2xl text-gray-700 focus:outline-none shadow-md bg-indigo-100 placeholder:text-gray-500 cursor-pointer"
           >
             <option>Beginner</option>
             <option>Intermediate</option>
