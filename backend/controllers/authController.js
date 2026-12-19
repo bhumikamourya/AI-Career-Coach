@@ -23,27 +23,37 @@ const hashOTP = (otp) => {
     .digest("hex");
 };
 
-// Send OTP through Resend
+
+// Send OTP through Brevo
 const sendVerificationEmail = async (email, otp, name) => {
-  if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
-    throw new Error("Email service is not configured");
+  if (
+    !process.env.BREVO_API_KEY ||
+    !process.env.BREVO_SENDER_EMAIL
+  ) {
+    throw new Error("Brevo email service is not configured");
   }
 
   const response = await axios.post(
-    "https://api.resend.com/emails",
+    "https://api.brevo.com/v3/smtp/email",
     {
-      from: process.env.EMAIL_FROM,
-      to: [email],
-      subject: "Verify your ARYNEXA account",
-      html: `
+      sender: {
+        name: process.env.BREVO_SENDER_NAME || "Arynexa",
+        email: process.env.BREVO_SENDER_EMAIL
+      },
+      to: [
+        {
+          email,
+          name
+        }
+      ],
+      subject: "Verify your Arynexa account",
+      htmlContent: `
         <div style="font-family: Arial, sans-serif; max-width: 550px; margin: auto; padding: 25px; color: #334155;">
-          <h2 style="color: #6366f1;">Welcome to ARYNEXA!</h2>
+          <h2 style="color: #6366f1;">Welcome to Arclane!</h2>
 
           <p>Hello ${name},</p>
 
-          <p>
-            Use the following OTP to verify your email address.
-          </p>
+          <p>Use the following OTP to verify your email address.</p>
 
           <div style="background: #eef2ff; padding: 20px; text-align: center; border-radius: 10px;">
             <h1 style="letter-spacing: 10px; color: #4f46e5;">
@@ -55,21 +65,23 @@ const sendVerificationEmail = async (email, otp, name) => {
 
           <p>If you did not create this account, you can ignore this email.</p>
 
-          <p>Regards,<br/>ARYNEXA Team</p>
+          <p>Regards,<br/>Arynexa Team</p>
         </div>
       `
     },
     {
       headers: {
-        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-        "Content-Type": "application/json"
+        "api-key": process.env.BREVO_API_KEY,
+        "Content-Type": "application/json",
+        "Accept": "application/json"
       },
-      timeout: 10000
+      timeout: 15000
     }
   );
 
   return response.data;
 };
+
 
 // Create JWT after successful verification/login
 const createToken = (userId) => {
